@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Terrace">
+  <meta name="format-detection" content="telephone=no">
+  <title>Terrace Remote</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body {
+      margin: 0;
+      background: #100f0d;
+      color: #f4f0e7;
+    }
+    body {
+      font-family: -apple-system, "Avenir Next", sans-serif;
+      font-size: 17px;
+      line-height: 1.3;
+      -webkit-text-size-adjust: 100%;
+    }
+    button, input { font-family: inherit; color: inherit; }
+    button { -webkit-tap-highlight-color: transparent; }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 16px 16px 40px;
+    }
+    .top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    .top-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      max-width: 52%;
+      margin-left: 12px;
+    }
+    .eyebrow {
+      margin: 0 0 2px;
+      color: #a39c90;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3 { font-weight: 600; }
+    h1 { margin: 0; font-size: 22px; }
+    #speaker {
+      max-width: 100%;
+      padding: 12px 14px;
+      border: 0;
+      border-radius: 999px;
+      background: #1c1b17;
+      font-size: 15px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .now {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 16px;
+      background: #1c1b17;
+    }
+    .now-head { display: flex; align-items: center; }
+    .art-frame {
+      position: relative;
+      width: 84px;
+      height: 84px;
+      margin-right: 14px;
+      border-radius: 12px;
+      background: #1c1b17;
+      flex: 0 0 84px;
+      overflow: hidden;
+    }
+    .art-frame img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 84px;
+      height: 84px;
+      object-fit: cover;
+    }
+    .titles { min-width: 0; flex: 1; }
+    .qr-slot {
+      width: 84px;
+      height: 84px;
+      margin-left: 10px;
+      flex: 0 0 84px;
+    }
+    .qr-btn {
+      width: 84px;
+      height: 84px;
+      border: 0;
+      border-radius: 12px;
+      background: #f4f0e7;
+      color: #171612;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    #qr-img {
+      display: block;
+      width: 84px;
+      height: 84px;
+      border-radius: 8px;
+      background: #fff;
+      object-fit: contain;
+    }
+    h2 { margin: 0; font-size: 22px; }
+    #artist, #error, .hint, .times, .vol {
+      color: #a39c90;
+    }
+    #artist { margin: 4px 0 0; }
+    #error { margin: 8px 0 0; color: #e7b2a4; }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 32px;
+      margin: 14px 0 0;
+      background: transparent;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(244, 240, 231, 0.22);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 28px;
+      height: 28px;
+      margin-top: -11px;
+      border: 0;
+      border-radius: 14px;
+      background: #e2a05a;
+    }
+    .times {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+    .transport {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 8px 0 4px;
+    }
+    .transport button {
+      width: 72px;
+      height: 52px;
+      margin: 0 8px;
+      border: 0;
+      border-radius: 14px;
+      background: #2a2924;
+      font-size: 16px;
+    }
+    #toggle {
+      width: 96px;
+      height: 56px;
+      background: #e2a05a;
+      color: #2a1b0c;
+      font-weight: 600;
+    }
+    .vol { display: block; margin-top: 10px; font-size: 14px; }
+    #vol { margin-top: 4px; }
+    .tools { margin-top: 8px; text-align: center; }
+    .modes { margin-top: 12px; }
+    .now .hint { margin: 8px 0 0; font-size: 13px; text-align: center; }
+    .pad { margin-top: 8px; text-align: center; }
+    .pad button {
+      width: 72px;
+      height: 52px;
+      margin: 4px;
+      border: 0;
+      border-radius: 14px;
+      background: #2a2924;
+      font-size: 22px;
+    }
+    #pin-dots {
+      margin: 8px 0;
+      font-size: 22px;
+      letter-spacing: 0.2em;
+      text-align: center;
+    }
+    .text {
+      border: 0;
+      background: transparent;
+      color: #a39c90;
+      font-size: 15px;
+      padding: 8px;
+    }
+    .top-actions #stop {
+      margin-top: 2px;
+      padding: 4px 8px 0;
+      text-align: right;
+    }
+    label.row.check {
+      display: flex;
+      align-items: center;
+    }
+    label.row.check input {
+      width: 28px;
+      height: 28px;
+      margin: 0 12px 0 0;
+      flex: 0 0 28px;
+    }
+    .find { margin-top: 22px; }
+    #q {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      margin: 0 0 10px;
+      padding: 14px 16px;
+      border: 0;
+      border-radius: 12px;
+      background: #1c1b17;
+      font-size: 17px;
+    }
+    .wide, .row {
+      display: block;
+      width: 100%;
+      margin: 0 0 8px;
+      padding: 14px 16px;
+      border: 0;
+      border-radius: 12px;
+      background: #1c1b17;
+      text-align: left;
+    }
+    .wide { text-align: center; font-weight: 600; }
+    .choices { display: flex; }
+    .choices .wide {
+      width: auto;
+      flex: 1 1 0%;
+      margin: 0 0 8px 8px;
+      padding: 12px 8px;
+      font-size: 14px;
+      line-height: 1.2;
+      white-space: normal;
+    }
+    .choices .wide:first-child { margin-left: 0; }
+    .wide.on { background: #e2a05a; color: #2a1b0c; }
+    .row strong, .row span { display: block; }
+    .row strong { font-weight: 600; }
+    .row span { margin-top: 2px; color: #a39c90; font-size: 14px; }
+    .row.on { background: #e2a05a; color: #2a1b0c; }
+    .row.on span { color: #2a1b0c; }
+    h3 { margin: 8px 0; font-size: 18px; }
+    .hint { margin: 8px 0 12px; font-size: 15px; }
+    #auth {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 16px;
+      background: #1c1b17;
+    }
+    #auth-code {
+      margin: 8px 0;
+      font-size: 32px;
+      letter-spacing: 0.2em;
+      font-weight: 600;
+    }
+    .sheet {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      background: rgba(0, 0, 0, 0.55);
+    }
+    .sheet-card {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      left: 12px;
+      max-height: 75%;
+      padding: 16px;
+      border-radius: 16px;
+      background: #171612;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .sheet-card h3 { margin-top: 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div>
+        <p class="eyebrow">Terrace</p>
+        <h1 id="heading">Remote</h1>
+      </div>
+      <div class="top-actions">
+        <button id="speaker" type="button">Choose speaker</button>
+        <button id="stop" class="text" type="button">Stop speaker</button>
+      </div>
+    </header>
+
+    <section class="now" id="now">
+      <div class="now-head">
+        <div class="art-frame">
+          <img class="art-fallback" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAQAElEQVR4nOzdCVhUVf8H8DOy7yibLAmiAuYuCgopaqgtbllumWXuLS5Z2fK2mpr52t8es/6Vr2mopSZWb7YqbigpRgUqiwRmisomIIvsvD8cGy7DMLLM4Nz5fT/PPDx3zlwu9w7ne+855965Y+rl6SYAuGonABhDAIA1BABYQwCANQQAWEMAgDUEAFhDAIA1BABYQwCANQQAWEMAgDUEAFhDAIA1BABYQwCANQQAWEMAgDUEAFhDAIA1BABYQwCANQQAWEMAgDUEAFhDAIA1BABYQwCANQQAWEMAgDUEAFhDAIA1BABYQwCANQQAWEMAgDUEAFhDAIA1BABYQwCANQQAWEMAgDUEAFhDAIA1BABYQwCANQQAWEMAgDUEAFhDAIA1BABYQwCANQQAWEMAgDVTAfrn72Hn0cGyg415e1uLDrbm9Ghva9bexsLJzpxezS0szysuu1pUnldYnltc+/NqcfnlvNKUS4UC9Ezh5ekmQA/MTBSBvu2HdncJDXB2cbAUzZddUHo0JSc6MTsuPa+iqkaAHiAAOmZnZRri7zQkwGWQn5O1hW4OsCVllcfP5kYnZR9NzikuqxKgOwiAzvi5284d6Rvq7yL06Uhi9pZD55Iz0DrSDQRAB7ycrBaM7DK8p6tCoRD6V1NTc+B01if70i7kXhfQOghAq1Avds4I3/sD3U1N2no8rbKqem/c5U8PpOcUlgtoKQSghewsTWaE+Uwa7GVhdjtH0soqKnfFXNwWfb7weqWA5kMAWqLHHfZvT+/tbGchDENOYdlL2xPOXLgmoJlM7O1tBTTH2ECPldN62VmZCYNBw0339nWn8wlnL6Nz3DwIQDOYmiiWTQiYc7evSbu26Ow2C63SkO4uLg4Wx1Nzq3HOoMkQgKZysjVfN7MfVTJhwPw97Ad26RCTknO9HKcLmgQBaBJq9L8/p7+Pq40weK4OlqP6dkw4n599rUzArSAAtzYhyOOtqT0NqtGvHboETYcA3EKvTg4rpvYyMzURskJdgsF+TnHpeZkFOA5og8uhtXF1sFj9SO+2P8mlE7TaNFZLmyCgcQhAo6wtTNbM6NPexlzIFq38mkf6mJviv9woNIE0UygEVZ0+3o5C5pzsLLycrA8lZgnQBAHQ7IlRXe7r7yGMgq+brblJu1/T8gQ0gABoMLyn6zNj/IUR6ePj+Fd28bmsYgH1oXWojtrNLz3QXRidFyZ0t7GQ2VhWG0AA1D0W5m1raYQflaaNejTMR0B9CEA97u0txwd5CiM1OeSODrYyHtTSBwSgntkjOluYGW07gTZtzojOAiQQgDq+bjaj+7oLozZ2oKdH+5bcosJYIQB15oV3McDrnHWLNnDBqC4C/oEA3NTb22HonQZ9qbOuhPfu2LUjxr5vQgBumh/uK9h4cnRXATcgALWsLUx6dpL9VQ9NF+jbHucElHBv0Fohfs5m+rxi7MipjIj9KRdzikSr0XB+x/bWj43sPtC/5XczoI0d7Oe8/1SmYA+XQtSaOdzH102P78Nbn/+qk9pPyiurrxaVHYy/WFVd06uzU7uW3oqrqrr64JlswR6aQLUfdafdodAnXdV+CcWOQ6nx6bmipQb5OdOGC/YQADGAGsQyvPahRojIo3+KlqKmVO9ODoI9BEAMNewbPWiRfrlAtEJwNyfBHgIggv2Y1gMm5z204x4Ab2dr9/ZWQp583VvVhvF2saHNF7xxD0A3dzshT9SBnTSkm2gd+W6+rnA/D9DBTjZ3+1EzfYR/3y6tHbyS7+brCvcAONnK7K4hro5W/bq4TAzt4u2mg5237DZf59gHwM5wPyDy48pxQs/sjPGzb83CvgnEexfYwWC+4uB24R4A5rtAJ/afkEQnmHUNYL75AgFg/iFxfEae+3mA8spqwRjzzRcIwNUi1t8xynzzBQJwtZD17fOZb75AHyCX9y6Q+eYLBOAq769ZZ775AgHI4b0LZL75AgHAEUDwxj4ARax7gVfyrwveuI8CpWUW19Qw/WJ12vCUS9y/R5V7ALKvlSVeuCZYog0vLuP+hfL4TLA4ntrym4vI2uEk3BcIAWiTAHg5N/uuWy34leY6cZZp8qUQAHHmwrWsglKhT4+G+zerQtPM9CtCn6jtl3pF57frkh/cG7RWTHLOhGAvoTdDe3nSQxiSY2j/3IAjQC2G3QC2PR81CECtuPQ8VhcGV1RW0yYLQACUaDTwN04Vgmo/BkCVEICbNvyYKtjY8AOjjdUOAbgpPbN4f8IVwQBtZnpWsYAbEIA6//9zWlW1kV8WQRv44U9pAv6BANS5nFf67ckMYdRoA6/k6/ekh7wgAPVsjDpXVmG0vUPatI1R6QIkEIB68orLd8VcEEaKNi2vuEKABAKgLuLwX0WllcLoFJdWfnb4LwH1IQDqaID8na+ThNFZ9VVSCcb+G8DXpGpwLqvY3LRdHx/j+ersTVHpe04Yef++ZRAAzehcqbezjV6/PLjNHDiV+e63ZwVoggA06lhKToi/s5PMbyB+9nLhcxHxRn9+o8XQB2hUeWX1sm3xNC4kZItWftnWeNwAVAsEQJusgrKXtidUVsmyAtFqv7gtgTZBQOPQBLqFzIIy2o+GBsjvK3XXfpt8JDFHgFYIwK0lZxTGn8+n/oClmYmQg4KSiucj4g+exme+bg0BaJJLeaVRpzIH+Tk52hj6N0qczy5esDEu9TI+79skCEBT0enhH36/7ONi4+1iIwzVseScZz77Ix/XOzQZAtAMFVU1+09dMdhzZNujz6/ck0grKaDJEIDmUvyalncht2RQNydTE0MZQyurqHrzyzM7ay/jUwhoDgSgJdIyi6NOZ9pbmfm62igUt7PO0Vjn3t8uvfLFqVN/M73BYyspvDzdBLQUdQnmhnce1sO17WNQXV2zLyFz04H0i7nc7/DcGgiADvi5284L9w1pq3MFNTU1h89kf7I//a9sfLS3tRAAnelxh/3jw3z0HYPopOxNUelnMcqpIwiAjtlYmIT6O93V3SW4m5OdlZnQhWsl5TEpuUeTc06k5uJ+PrqFAOiLaTtFbx/HIQHOoQEuXk5WovmocR+TnB2dnPP7uTxczaknCEBbsLU0cbG3dHOwcHWwdLG3cHGwcLsxQU9F7SV3pdnXyuhnVkHZzYkbP4tKsbPXOwQAWMPl0MAaAgCsIQDAGgIArCEAwBoCAKwhAMAaAgCsIQDAGgIArCEAwBoCAKwhAMAaAgCsIQDAGgIArCEAwBoCAKwhAMAaAgCsIQDAGgIArCEAwBoCAKwhAMAaAgCsIQDAmqmQDxcX57fefE31dOu2L47F/CKgDc2dMyuwf1/ldE5u7iuvvilkTk4BCPD3GxY2VPU0JeWs3ANga2tDG6VWmJmZdeFihsb5fby9nZ07qBWmpZ3Ly88XemBpafnkgrlDhoTu3LV7x87dVDJ18kOenh7KV8vKyhAAaJVnly6ZNmWSWmF+QcGgkDCN8+/ZvcPaWv2rBjZ88NGGDz8SerD3v5Fenp408cZrrwQNHLD0uReF0UEfwOA4Ojj0uLN7w/Lg4KCGtV9/PD08lLVfaVhYmDBGCIAhmj9/jobCubNEGyq5Xu/LJxUK4/yOGgTAEA0JHdywcOCAQNGG8vLykpNTVE8j93wjjBH6AIbIysp6yF0h0UdjVCVjx95nZqabr9xrugkPTnnwgQnh4cM3b4mIPRknjJHsA0BjowMCA+3sbGJj4/46f17LnA729sFBA0xMzY6fiKXdm2jywivKy48cPVZeXi59iZrIg4KDziQmJaekaFlCu3bt+vXtQ6M3sSdPNja2o9GcWTOlAZgx/WFxO0R+9TU9hPGScQBsbGy+jtwZEOCvKiktLX32+RejDhySzmZnZ7vu3TU0iGFubq4qrKioSDh1etGSZ3NzrypLAvv32xbxqWqG55a9PH/ubD+/rqqSrKzsKQ/PuHz5yjOLn3585qOqpVVXV0fu+frV15errd78ebPnzp5FA52qksrKyri43+Y9sZAGEIUmNADq5uaqnO7fv5+C2t01tS1v+ls9e9ypmu3SpUseHh5qv7trx7ZePXsop4uLSwYEh6pe2vfTd17/jF1mZWaNe2DS8ZjD4lZoJCpq3w82NtbKp2dTUsc/OLmxmSeMH7tqxZu0wqqSvXu/f/7FfwmDJ+M+wCPTp0lrv7gxbr1h/brRo0eqSmiQMSb64F2hIdLaT6g5QTU++tD+BfNnK0togEUhsXbNKmntJ66uLl/v2bV40dPz582RLo328ZMemrju/9aoSmh/f+TgvmcWL5TWfmJqakojObQ+3bp11bhF+w8clK7h+HFjlNPTp02hv6Kcrv2a+OhjDX/XqUMH1cqbmdXbr9nb26leMresXXNFE9BsFhbmqqeWVpaiEfROvr1yOa2hamY61i176RUhB8bWCaZ3f8mip5TTvXv1fO3Vl7U0nel/tmTRwqFD79K4nIaF1Ih6QtP4DLln1Ehldadf3L51M6VFNIL2qR+8/57GlzIuZuTl17XNZjwyTTkxefKDqsL0c+eu1x+fub2oKbh508fStyu/IH/CxEnKY5fhk30A1JrmpLOPD+3OaXe78ZMP1eoxtXwazr9+3Vq1XbV0fo3l9N+llo+0hP7Q1Cm1LYR3//22k1Pdydo/4hOoofWfT7cUFhapCjvd4UWdWo1LPnCwrnHSPSCADjWODo60RarCyMjWtsirqqsoZmoP0SL0Pkfu/kJ6PKRW6PiJU0pKDCii2sk4AFQL5z+5sHe/oLARo9SqNdWYu+8eTjtsVQnNsGjx0l59B9L8j82ad/16ieolajg9OHGCxoXT/JOnzVDbmVETPDAopN+AwSdOxNb7o5296efI8LtVJQkJp6Y+/OjP+6LWvvvehIn1GtAPT50iNPl0c4Rqmg5Qjzw8dc6cmdK12v7FTtE6RUXFg0OHSx/S1CnR+3O9tFT7cijzX+3eSaftVCW0U5g+4/HMK5lCPmQcgISE04cPR4sbfcf9UQekL7l37HhXSL2h9BWrVv+8/+Y8VHEXL10mfTU4KKixhVMlvnLlivSl51/4F+3hqCP77rr1an+U2gPSFlfXrl2pA6p8bNm8UTqzZ4NerFJaWnp+QYHq6aRJE8eNuV/1lHqijXWgW4YytuPzCBrrlBZSd3/EyPsbHirV0I7f27uT6imFc+HipTQsJmRFxgE4k1T3Xicln5W+5Ojo2LPnndKSXV/ukT49cuSotHkT4N9Ny8LVLjWL++135QSNI0nLTU1Mhg0bKi2hFsIdXp6qR/01dBCNOHwoWjVNhzJpd2LHri+F7lDjKurn7/r26S0t/P2P+BEj723iMLFUSspZtfE3WZBxAIoKC1XTasdrRTvFLX9d2rAxaWeiZeHS5r72vp2JSVPfT+qiNPbSfzZv0VhOq/Fl5FeiCVRDRkrmZhr+VpcuvlH7vnd3d5cW7ty1e9r0x2i4VjQfjciNuf9eITcyPg+gvS7SCSrqRKqe3n/flF9/PAAAA+NJREFUvd99/4Pq6YDAftKuW0rqn81aeGOo1fTyi3WNK2ptxyckaJyzuKSksYWkpv5ZcO2atAOjdPpMopaqWVpWtwugZhgdfJQ9UZqwtFS/hC4sbMgH69dJQ0jbu/ytVV/sbMYRhhpjJ06clI6h0WDoybjf0AcwCMeOHZc+XfnW61TpldMUjI8+3CB9Nfbkr0IXzv99QVpHLS0tlix9fvbcJ5SPxMSkTp06vf7GCppetPhZLcuhFlrDws+1dn+lo0zk9VdunoRau2a12lAYjQ5/9MF6ae2n5v6Mx2Y1q/YrLVzyrHTAh4K3Y9sWIStGey0QdYvpf6O6fpiGerZFbKYSakioDXrSvz8y8iu1PkOLxcQcV+0UqZIdOfhz9LFfqPM6YkTYnd1rL3L+8ftvlq9YpdYnUUNjQWPH1BsnpVx989+9Wn4lIyND2pofP37M6NHh1BZSOwNI3D3c1SJRcr1kzeqVarPRuXBxK3QQeOa5ZR9/+H7dwt3d31m14oWX5XEWTBjxEYD+NwueWqRWSHloOOT/wkuv6vATVU8uXEINGNVTKyvrUeF3P/3UAmXtFzdSsfyN1+jsqZaFJCUnq+3R4xNOaW+Vbd6yVa2EMt+w9mtEvWGPBlwaP5cnRa0+teMVZW9U+AghE8Z8OXRs7Mn31r+vdsZKiqrUlohtP/z4k9Ad2lXPfHyeNANqaH2Wr3hbNZTUmKPH6l3vELHtc+3zUw/h7wsXxe2g1hAia/+9Wno20JDJOACljZ+pUV0s8NHHm4aH35PQYPdJT1P/TLvnvnGr31mrLKmsrGriwm+J9t+DQsK2bt2uNpROVf/CxYyJD01TtearGu/Ubvr0M9U0Leenn/ZJ1q3eqYDSf84MjBk3MTGp3jA8beaXu/ekSMaIq6tqqiqaNMhD70DDY061pKS6+uY7pmwISWejI8/Gjz8QcqDw8nQTPNDA36DgIBqpjI2N034Nsw61d3QcNCjYy8vzl1+O005a6J+dne3okSMtra3yruYdiY5Wa0qBGkYBAGgIH4kE1hAAYA0BANYQAGANAQDWEABgDQEA1hAAYA0BANYQAGANAQDWEABgDQEA1hAAYA0BANYQAGANAQDWEABgDQEA1hAAYA0BANYQAGANAQDWEABgDQEA1hAAYA0BANYQAGANAQDWEABgDQEA1hAAYA0BANYQAGANAQDWEABgDQEA1hAAYA0BANYQAGANAQDWEABgDQEA1hAAYA0BANYQAGANAQDWEABgDQEA1hAAYA0BANYQAGANAQDWEABgDQEA1hAAYA0BANYQAGANAQDWEABgDQEA1hAAYA0BANb+BwAA//9MPxxPAAAABklEQVQDAPyVmU0p5LQUAAAAAElFTkSuQmCC" alt="homeMuzik">
+          <img class="art" id="art" alt="" hidden>
+        </div>
+        <div class="titles">
+          <h2 id="title">Nothing playing</h2>
+          <p id="artist"></p>
+        </div>
+        <div class="qr-slot" id="qr-slot">
+          <button id="qr-show" class="qr-btn" type="button">QR</button>
+          <img id="qr-img" alt="Open the Terrace remote on a phone" hidden>
+        </div>
+      </div>
+      <p id="error" hidden></p>
+      <input id="seek" type="range" min="0" max="0" value="0" aria-label="Position">
+      <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+      <div class="transport">
+        <button id="prev" type="button">Prev</button>
+        <button id="toggle" type="button">Play</button>
+        <button id="next" type="button">Next</button>
+      </div>
+      <label class="vol">Volume <span id="vol-label">35</span>
+        <input id="vol" type="range" min="0" max="100" value="35" aria-label="Volume">
+      </label>
+      <div class="choices modes">
+        <button id="mode-skip" class="wide" type="button">Skip unwanted</button>
+        <button id="mode-all" class="wide" type="button">Play all songs</button>
+      </div>
+      <p class="hint">The last 5 seconds blend into the next song. Skip unwanted leaves tagged songs out.</p>
+      <div class="tools">
+        <button id="block" class="text" type="button">Don't play this song again</button>
+        <button id="show-unwanted" class="text" type="button">Unwanted songs</button>
+        <button id="reset-block" class="text" type="button">Allow every song again</button>
+      </div>
+    </section>
+
+    <section id="auth" hidden>
+      <p id="auth-msg">This Terrace server is not signed in to Plex.</p>
+      <button id="auth-start" class="wide" type="button">Get a sign-in code</button>
+      <p id="auth-code" hidden></p>
+      <p id="auth-help" class="hint" hidden>On a phone or computer, open plex.tv/link and enter this code. This iPad does not need to open the Plex website.</p>
+    </section>
+
+    <section class="find">
+      <input id="q" type="text" placeholder="Search songs and albums" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="choices">
+        <button id="shuffle" class="wide" type="button">Shuffle library</button>
+        <button id="decades" class="wide" type="button">Playlist by Decades</button>
+        <button id="genres" class="wide" type="button">Genre selection</button>
+      </div>
+      <div id="results">
+        <p class="hint">Search for a song or album. Shuffle plays random songs on the speaker you picked.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet-card">
+      <h3>Speaker</h3>
+      <p class="hint">Sound plays on the speaker. This iPad only controls it.</p>
+      <div id="sheet-list"></div>
+      <button id="scan" class="wide" type="button">Look for speakers</button>
+      <div class="tools">
+        <button id="sheet-close" class="text" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" id="list-sheet" hidden>
+    <div class="sheet-card">
+      <h3>Unwanted songs</h3>
+      <p class="hint">Uncheck a song to let it play again.</p>
+      <div id="list-rows"></div>
+      <div class="tools">
+        <button id="list-close" class="text" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" id="pin-sheet" hidden>
+    <div class="sheet-card">
+      <h3 id="pin-title">Enter PIN</h3>
+      <p id="pin-help" class="hint"></p>
+      <p id="pin-dots">○ ○ ○ ○</p>
+      <p id="pin-error" class="hint"></p>
+      <div class="pad" id="pin-pad"></div>
+      <div class="tools">
+        <button id="pin-close" class="text" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+    var state = {
+      linked: false,
+      account: "",
+      libraryName: "",
+      outputs: [],
+      outputId: "",
+      volume: 0.35,
+      castError: "",
+      notice: "",
+      listPin: "",
+      listSongs: [],
+      qrImage: "",
+      player: {
+        playing: false,
+        position: 0,
+        duration: 0,
+        title: "",
+        artist: "",
+        albumId: "",
+        state: "",
+        error: "",
+        ratingKey: ""
+      },
+      playback: { mode: "blacklist", pinSet: false, count: 0 },
+      blocked: {},
+      pinPurpose: "",
+      pinDigits: "",
+      pinDraft: "",
+      pinStep: "enter",
+      pinError: "",
+      queue: [],
+      index: 0,
+      mode: "",
+      ownsQueue: false,
+      serverQueue: false,
+      busy: false,
+      advancing: false,
+      scrubbing: false,
+      volDragging: false,
+      view: "home",
+      searchAlbums: [],
+      searchTracks: [],
+      openAlbum: null,
+      albumTracks: [],
+      albumBack: "",
+      libraryAlbums: null,
+      groupKind: "",
+      groupName: "",
+      groupAlbums: [],
+      auth: null,
+      authPolling: false
+    };
+
+    var $ = function (id) { return document.getElementById(id); };
+    var speakerBtn = $("speaker");
+    var titleEl = $("title");
+    var artistEl = $("artist");
+    var errorEl = $("error");
+    var artEl = $("art");
+    var seekEl = $("seek");
+    var posEl = $("pos");
+    var durEl = $("dur");
+    var toggleEl = $("toggle");
+    var volEl = $("vol");
+    var volLabel = $("vol-label");
+    var resultsEl = $("results");
+    var sheetEl = $("sheet");
+    var sheetList = $("sheet-list");
+    var qEl = $("q");
+
+    function fmt(seconds) {
+      seconds = Math.max(0, Math.floor(Number(seconds) || 0));
+      var m = Math.floor(seconds / 60);
+      var s = seconds % 60;
+      return m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    function escapeText(value) {
+      return String(value == null ? "" : value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function loadPrefs() {
+      try {
+        var id = localStorage.getItem("terrace-remote-output");
+        if (id) state.outputId = id;
+        var saved = localStorage.getItem("terrace-remote-volume");
+        if (saved !== null && isFinite(Number(saved))) {
+          state.volume = Math.min(1, Math.max(0, Number(saved)));
+        }
+      } catch (err) {}
+    }
+
+    function saveOutput() {
+      try { localStorage.setItem("terrace-remote-output", state.outputId); } catch (err) {}
+    }
+
+    function saveVolume() {
+      try { localStorage.setItem("terrace-remote-volume", String(state.volume)); } catch (err) {}
+    }
+
+    function speakerName() {
+      var i;
+      for (i = 0; i < state.outputs.length; i++) {
+        if (state.outputs[i].id === state.outputId && state.outputs[i].kind === "cast") {
+          return state.outputs[i].name;
+        }
+      }
+      return "Choose speaker";
+    }
+
+    function showError(message) {
+      state.notice = message || "";
+      renderNow();
+    }
+
+    function applyStatus(data) {
+      if (!data) return;
+      state.linked = !!data.linked;
+      state.account = data.account || "";
+      state.libraryName = data.library || "";
+      state.castError = data.castError || "";
+      if (data.outputs && data.outputs.length) {
+        state.outputs = data.outputs;
+        var found = false;
+        var i;
+        for (i = 0; i < data.outputs.length; i++) {
+          if (data.outputs[i].id === state.outputId && data.outputs[i].kind === "cast") found = true;
+        }
+        if (state.outputId && !found) state.outputId = "";
+      }
+      if (data.player) {
+        var player = data.player;
+        state.player.playing = !!player.playing;
+        state.player.duration = player.duration || 0;
+        state.player.title = player.title || "";
+        state.player.artist = player.artist || "";
+        state.player.albumId = player.albumId || "";
+        state.player.state = player.state || "";
+        state.player.error = player.error || "";
+        state.player.ratingKey = player.ratingKey || "";
+        if (!state.scrubbing) state.player.position = player.position || 0;
+      }
+      if (data.playback) {
+        state.playback.mode = data.playback.mode === "all" ? "all" : "blacklist";
+        state.playback.pinSet = !!data.playback.pinSet;
+        state.playback.count = data.playback.blocked || 0;
+        state.blocked = {};
+        var keys = data.playback.keys || [];
+        var keyIndex;
+        for (keyIndex = 0; keyIndex < keys.length; keyIndex++) state.blocked[keys[keyIndex]] = true;
+      }
+      if (data.queue && data.queue.active) {
+        state.serverQueue = true;
+        state.index = data.queue.index || 0;
+      }
+    }
+
+    function renderNow() {
+      $("heading").textContent = state.libraryName || state.account || "Remote";
+      speakerBtn.textContent = speakerName();
+      titleEl.textContent = state.player.title || "Nothing playing";
+      artistEl.textContent = state.player.artist || "";
+      var message = state.notice || state.player.error || "";
+      errorEl.textContent = message;
+      errorEl.hidden = !message;
+      toggleEl.textContent = state.player.playing ? "Pause" : "Play";
+      if (!state.scrubbing) {
+        seekEl.max = String(Math.max(state.player.duration || 0, 0));
+        seekEl.value = String(state.player.position || 0);
+        posEl.textContent = fmt(state.player.position);
+        durEl.textContent = fmt(state.player.duration);
+      }
+      if (!state.volDragging) {
+        volEl.value = String(Math.round(state.volume * 100));
+        volLabel.textContent = volEl.value;
+      }
+      var skipButton = $("mode-skip");
+      var allButton = $("mode-all");
+      if (skipButton) skipButton.className = state.playback.mode === "blacklist" ? "wide on" : "wide";
+      if (allButton) allButton.className = state.playback.mode === "all" ? "wide on" : "wide";
+      var resetButton = $("reset-block");
+      var blockButton = $("block");
+      var setAside = state.playback.count || 0;
+      if (resetButton) {
+        resetButton.textContent = setAside ? "Allow every song again (" + setAside + ")" : "Allow every song again";
+        resetButton.disabled = !setAside;
+      }
+      if (blockButton) blockButton.disabled = !state.player.ratingKey;
+      var unwantedButton = $("show-unwanted");
+      if (unwantedButton) {
+        unwantedButton.textContent = setAside ? "Unwanted songs (" + setAside + ")" : "Unwanted songs";
+      }
+      var qrImg = $("qr-img");
+      var qrBtn = $("qr-show");
+      if (qrImg && qrBtn) {
+        if (state.qrImage) {
+          if (qrImg.getAttribute("src") !== state.qrImage) qrImg.setAttribute("src", state.qrImage);
+          qrImg.hidden = false;
+          qrBtn.hidden = true;
+        } else {
+          qrImg.hidden = true;
+          qrBtn.hidden = false;
+        }
+      }
+      var artId = /^\d+$/.test(String(state.player.albumId || "")) ? String(state.player.albumId) : "";
+      if (artEl.getAttribute("data-id") !== artId) {
+        artEl.setAttribute("data-id", artId);
+        artEl.hidden = true;
+        if (artId) artEl.src = "/api/art/" + artId;
+        else artEl.removeAttribute("src");
+      }
+      renderAuth();
+    }
+
+    function renderAuth() {
+      var box = $("auth");
+      box.hidden = !!state.linked;
+      if (state.auth && state.auth.code) {
+        $("auth-code").hidden = false;
+        $("auth-code").textContent = state.auth.code;
+        $("auth-help").hidden = false;
+        $("auth-start").textContent = "Get a new code";
+      }
+    }
+
+    function post(url, body) {
+      return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {})
+      }).then(function (res) {
+        return res.json().then(function (data) {
+          if (!data || typeof data !== "object") data = {};
+          data._ok = res.ok;
+          return data;
+        }, function () {
+          return { _ok: res.ok };
+        });
+      });
+    }
+
+    function keepSong(track) {
+      if (state.playback.mode !== "blacklist") return true;
+      var key = track && track.ratingKey;
+      if (!key) return true;
+      return !state.blocked[key];
+    }
+
+    function filteredQueue(list) {
+      var out = [];
+      var i;
+      for (i = 0; i < list.length; i++) {
+        if (keepSong(list[i])) out.push(list[i]);
+      }
+      return out;
+    }
+
+    function trackFromRow(row, album) {
+      return {
+        title: row[0] || "Untitled",
+        duration: row[1] || 0,
+        ratingKey: row[2] || "",
+        artist: (album && album.artist) || "",
+        albumId: (album && album.id) || "",
+        album: (album && album.title) || ""
+      };
+    }
+
+    function trackFromSearch(item) {
+      return {
+        title: item.title || "Untitled",
+        duration: item.duration || 0,
+        ratingKey: item.ratingKey || "",
+        artist: item.artist || "",
+        albumId: item.albumId || "",
+        album: item.album || ""
+      };
+    }
+
+    function loadTracks(album) {
+      var ids = (album.ids && album.ids.length) ? album.ids.join(",") : album.id;
+      var url = "/api/album/" + encodeURIComponent(album.id) + "?ids=" + encodeURIComponent(ids);
+      return fetch(url).then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) throw new Error(data.error || "Could not load songs.");
+          var tracks = [];
+          var rows = data.tracks || [];
+          var i;
+          for (i = 0; i < rows.length; i++) tracks.push(trackFromRow(rows[i], album));
+          return tracks;
+        });
+      });
+    }
+
+    function playAt(index) {
+      var track = state.queue[index];
+      if (!track || !track.ratingKey) {
+        showError("That song cannot be played.");
+        return Promise.resolve();
+      }
+      if (!state.outputId) {
+        showError("Choose a speaker first.");
+        openSheet();
+        return Promise.resolve();
+      }
+      var tracks = [];
+      var sendIndex = 0;
+      var i;
+      for (i = 0; i < state.queue.length; i++) {
+        if (!state.queue[i] || !state.queue[i].ratingKey) continue;
+        if (i === index) sendIndex = tracks.length;
+        tracks.push({
+          ratingKey: state.queue[i].ratingKey,
+          title: state.queue[i].title || "",
+          artist: state.queue[i].artist || "",
+          albumId: state.queue[i].albumId || "",
+          duration: state.queue[i].duration || 0
+        });
+      }
+      state.busy = true;
+      state.index = index;
+      state.notice = "Starting on " + speakerName() + "…";
+      renderNow();
+      return post("/api/queue", {
+        outputId: state.outputId,
+        volume: state.volume,
+        index: sendIndex,
+        tracks: tracks
+      }).then(function (data) {
+        state.busy = false;
+        applyStatus(data);
+        if (!data._ok) {
+          state.serverQueue = false;
+          state.notice = (data.player && data.player.error) || data.error || "Playback did not start.";
+        } else {
+          state.notice = "";
+          state.ownsQueue = true;
+          state.serverQueue = true;
+          state.player.playing = true;
+          state.player.title = track.title || state.player.title;
+          state.player.artist = track.artist || state.player.artist;
+          state.player.albumId = track.albumId || state.player.albumId;
+        }
+        renderNow();
+      }).catch(function () {
+        state.busy = false;
+        showError("Could not reach Terrace.");
+      });
+    }
+
+    function recoverQueue() {
+      var albumId = String(state.player.albumId || "");
+      if (!/^\d+$/.test(albumId)) return Promise.resolve(false);
+      var album = {
+        id: albumId,
+        artist: state.player.artist || "",
+        title: "",
+        ids: [albumId]
+      };
+      return loadTracks(album).then(function (tracks) {
+        if (!tracks.length) return false;
+        state.queue = tracks;
+        state.mode = "album";
+        state.ownsQueue = true;
+        var index = 0;
+        var title = state.player.title || "";
+        var i;
+        for (i = 0; i < tracks.length; i++) {
+          if (tracks[i].title === title) {
+            index = i;
+            break;
+          }
+        }
+        state.index = index;
+        return true;
+      }).catch(function () {
+        return false;
+      });
+    }
+
+    function appendShuffle() {
+      return fetch("/api/shuffle?size=40").then(function (res) {
+        return res.json();
+      }).then(function (data) {
+        var seen = {};
+        var i;
+        for (i = 0; i < state.queue.length; i++) seen[state.queue[i].ratingKey] = true;
+        var rows = data.tracks || [];
+        for (i = 0; i < rows.length; i++) {
+          var track = trackFromSearch(rows[i]);
+          if (track.ratingKey && !seen[track.ratingKey]) {
+            seen[track.ratingKey] = true;
+            state.queue.push(track);
+          }
+        }
+      });
+    }
+
+    function step(dir) {
+      if (state.busy) return Promise.resolve();
+      var ready = state.queue.length ? Promise.resolve(true) : recoverQueue();
+      return ready.then(function (ok) {
+        if (!ok || !state.queue.length) {
+          showError("Pick a song to skip through.");
+          return;
+        }
+        var index = state.index + dir;
+        if (index < 0) {
+          return post("/api/transport", { action: "seek", position: 0 }).then(function (data) {
+            applyStatus(data);
+            state.player.position = 0;
+            renderNow();
+          });
+        }
+        if (index >= state.queue.length && state.mode === "shuffle") {
+          return appendShuffle().then(function () {
+            if (index >= state.queue.length) {
+              showError("End of the list.");
+              return;
+            }
+            return playAt(index);
+          });
+        }
+        if (index >= state.queue.length) {
+          showError("End of the album.");
+          return;
+        }
+        return playAt(index);
+      }).catch(function () {
+        showError("Could not change songs.");
+      });
+    }
+
+    function onToggle() {
+      if (state.busy) return;
+      if (state.player.playing) {
+        post("/api/transport", { action: "pause" }).then(function (data) {
+          applyStatus(data);
+          state.player.playing = false;
+          renderNow();
+        }).catch(function () {
+          showError("Could not reach Terrace.");
+        });
+        return;
+      }
+      post("/api/transport", { action: "play" }).then(function (data) {
+        applyStatus(data);
+        renderNow();
+        if (!state.player.playing && state.queue.length) return playAt(state.index);
+        if (!state.player.playing) showError("Choose a song first.");
+      }).catch(function () {
+        showError("Could not reach Terrace.");
+      });
+    }
+
+    function onStop() {
+      state.ownsQueue = false;
+      state.serverQueue = false;
+      post("/api/transport", { action: "stop" }).then(function (data) {
+        applyStatus(data);
+        state.player.playing = false;
+        state.notice = "";
+        renderNow();
+      }).catch(function () {
+        showError("Could not reach Terrace.");
+      });
+    }
+
+    var browseToken = 0;
+
+    function renderHome() {
+      browseToken += 1;
+      state.view = "home";
+      state.albumBack = "";
+      resultsEl.innerHTML = '<p class="hint">Search for a song or album. Shuffle plays at random. The other two buttons open decades and genres.</p>';
+      paintChoices();
+    }
+
+    function paintChoices() {
+      var decadeOn = state.groupKind === "decade" && state.albumBack !== "search" && state.view !== "home" && state.view !== "search";
+      var genreOn = state.groupKind === "genre" && state.albumBack !== "search" && state.view !== "home" && state.view !== "search";
+      $("decades").className = decadeOn ? "wide on" : "wide";
+      $("genres").className = genreOn ? "wide on" : "wide";
+    }
+
+    function decadeLabel(year) {
+      var value = Number(year);
+      if (!value || value < 1900 || value > 2099) return "Unknown";
+      return String(Math.floor(value / 10) * 10) + "s";
+    }
+
+    function groupAlbums(kind) {
+      var groups = {};
+      var order = [];
+      var albums = state.libraryAlbums || [];
+      var i, j, album, keys, key;
+      for (i = 0; i < albums.length; i++) {
+        album = albums[i];
+        if (kind === "genre") {
+          keys = (album.genres && album.genres.length) ? album.genres : ["Unknown"];
+        } else {
+          keys = [decadeLabel(album.year)];
+        }
+        for (j = 0; j < keys.length; j++) {
+          key = keys[j];
+          if (!groups[key]) {
+            groups[key] = [];
+            order.push(key);
+          }
+          groups[key].push(album);
+        }
+      }
+      order.sort(function (a, b) {
+        if (a === "Unknown") return 1;
+        if (b === "Unknown") return -1;
+        if (kind === "decade") return Number(b.slice(0, 4)) - Number(a.slice(0, 4));
+        var left = String(a).toLowerCase();
+        var right = String(b).toLowerCase();
+        if (left < right) return -1;
+        if (left > right) return 1;
+        return 0;
+      });
+      return { order: order, groups: groups };
+    }
+
+    function ensureLibrary() {
+      if (state.libraryAlbums) return Promise.resolve(state.libraryAlbums);
+      return fetch("/api/library").then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) throw new Error(data.error || "Could not load the library.");
+          state.libraryAlbums = data.albums || [];
+          return state.libraryAlbums;
+        });
+      });
+    }
+
+    function showGroups(kind) {
+      var token = ++browseToken;
+      state.groupKind = kind;
+      state.groupName = "";
+      state.albumBack = "";
+      state.view = "groups";
+      resultsEl.innerHTML = '<p class="hint">Loading the library…</p>';
+      paintChoices();
+      ensureLibrary().then(function () {
+        if (token !== browseToken) return;
+        renderGroupList();
+      }).catch(function (err) {
+        if (token !== browseToken) return;
+        resultsEl.innerHTML = '<p class="hint">' + escapeText(err.message || "Could not load the library.") + "</p>";
+      });
+    }
+
+    function renderGroupList() {
+      state.view = "groups";
+      state.groupName = "";
+      var packed = groupAlbums(state.groupKind);
+      state.groupOrder = packed.order;
+      state.groupMap = packed.groups;
+      var title = state.groupKind === "genre" ? "Genres" : "Decades";
+      var html = '<button type="button" class="text" data-action="home">Back</button>';
+      html += "<h3>" + title + "</h3>";
+      if (!packed.order.length) {
+        html += '<p class="hint">Nothing in the library yet.</p>';
+        resultsEl.innerHTML = html;
+        paintChoices();
+        return;
+      }
+      var i, name, count;
+      for (i = 0; i < packed.order.length; i++) {
+        name = packed.order[i];
+        count = packed.groups[name].length;
+        html += '<button type="button" class="row" data-action="group" data-index="' + i + '"><strong>'
+          + escapeText(name) + "</strong><span>" + count + (count === 1 ? " album" : " albums") + "</span></button>";
+      }
+      resultsEl.innerHTML = html;
+      paintChoices();
+    }
+
+    function renderGroupAlbums() {
+      state.view = "group";
+      var albums = state.groupAlbums || [];
+      var playLabel = state.groupKind === "genre" ? "Play this genre" : "Play this decade";
+      var shuffleLabel = state.groupKind === "genre" ? "Shuffle this genre" : "Shuffle this decade";
+      var html = '<button type="button" class="text" data-action="groups">Back</button>';
+      html += "<h3>" + escapeText(state.groupName) + "</h3>";
+      html += '<div class="choices">';
+      html += '<button type="button" class="wide" data-action="play-group">' + playLabel + "</button>";
+      html += '<button type="button" class="wide" data-action="shuffle-group">' + shuffleLabel + "</button>";
+      html += "</div>";
+      if (!albums.length) html += '<p class="hint">No albums in this group.</p>';
+      var i, album, detail;
+      for (i = 0; i < albums.length; i++) {
+        album = albums[i];
+        detail = album.artist || "";
+        if (album.year) detail += (detail ? " · " : "") + album.year;
+        html += '<button type="button" class="row" data-action="group-album" data-index="' + i + '"><strong>'
+          + escapeText(album.title) + "</strong><span>" + escapeText(detail) + "</span></button>";
+      }
+      resultsEl.innerHTML = html;
+      paintChoices();
+    }
+
+    function shuffleCopy(list) {
+      var copy = list.slice();
+      var i, j, tmp;
+      for (i = copy.length - 1; i > 0; i--) {
+        j = Math.floor(Math.random() * (i + 1));
+        tmp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = tmp;
+      }
+      return copy;
+    }
+
+    function playGroup(shuffled) {
+      if (!state.outputId) {
+        showError("Choose a speaker first.");
+        openSheet();
+        return;
+      }
+      var albums = state.groupAlbums || [];
+      if (!albums.length) {
+        showError("No albums in this group.");
+        return;
+      }
+      albums = shuffled ? shuffleCopy(albums).slice(0, 12) : albums.slice(0, 20);
+      var queue = [];
+      var cursor = 0;
+      state.notice = shuffled ? "Shuffling…" : "Building the playlist…";
+      renderNow();
+      function finish() {
+        var list = filteredQueue(queue);
+        if (!list.length) {
+          showError(queue.length ? "Those songs are set aside. Play all songs to hear them." : "No songs in this group.");
+          return;
+        }
+        state.queue = shuffled ? shuffleCopy(list).slice(0, 40) : list.slice(0, 40);
+        state.mode = "album";
+        state.notice = "";
+        playAt(0);
+      }
+      function nextAlbum() {
+        if (cursor >= albums.length || queue.length >= 40) {
+          finish();
+          return;
+        }
+        var album = albums[cursor];
+        cursor += 1;
+        loadTracks(album).then(function (tracks) {
+          var picked = shuffled ? shuffleCopy(tracks).slice(0, 4) : tracks;
+          var n;
+          var room = 40 - queue.length;
+          if (picked.length > room) picked = picked.slice(0, room);
+          for (n = 0; n < picked.length; n++) queue.push(picked[n]);
+          nextAlbum();
+        }).catch(function () {
+          nextAlbum();
+        });
+      }
+      nextAlbum();
+    }
+
+    function renderSearch() {
+      state.view = "search";
+      var albums = state.searchAlbums;
+      var tracks = state.searchTracks;
+      var html = "";
+      var i;
+      if (!albums.length && !tracks.length) {
+        resultsEl.innerHTML = '<p class="hint">No matches.</p>';
+        paintChoices();
+        return;
+      }
+      if (tracks.length) {
+        html += "<h3>Songs</h3>";
+        for (i = 0; i < tracks.length; i++) {
+          html += '<button type="button" class="row" data-action="song" data-index="' + i + '"><strong>'
+            + escapeText(tracks[i].title) + "</strong><span>"
+            + escapeText(tracks[i].artist || "") + "</span></button>";
+        }
+      }
+      if (albums.length) {
+        html += "<h3>Albums</h3>";
+        for (i = 0; i < albums.length; i++) {
+          html += '<button type="button" class="row" data-action="album" data-index="' + i + '"><strong>'
+            + escapeText(albums[i].title) + "</strong><span>"
+            + escapeText(albums[i].artist || "") + "</span></button>";
+        }
+      }
+      resultsEl.innerHTML = html;
+      paintChoices();
+    }
+
+    function renderAlbum() {
+      state.view = "album";
+      var album = state.openAlbum || { title: "Album", artist: "" };
+      var tracks = state.albumTracks || [];
+      var html = '<button type="button" class="text" data-action="back">Back</button>';
+      html += "<h3>" + escapeText(album.title) + "</h3>";
+      html += '<p class="hint">' + escapeText(album.artist || "") + "</p>";
+      if (!tracks.length) html += '<p class="hint">No songs in this album.</p>';
+      var i;
+      for (i = 0; i < tracks.length; i++) {
+        html += '<button type="button" class="row" data-action="track" data-index="' + i + '"><strong>'
+          + escapeText(tracks[i].title) + "</strong><span>" + fmt(tracks[i].duration) + "</span></button>";
+      }
+      resultsEl.innerHTML = html;
+      paintChoices();
+    }
+
+    var searchSeq = 0;
+    var searchTimer = 0;
+
+    function runSearch() {
+      browseToken += 1;
+      var query = qEl.value.replace(/^\s+|\s+$/g, "");
+      var seq = ++searchSeq;
+      if (!query) {
+        renderHome();
+        return;
+      }
+      resultsEl.innerHTML = '<p class="hint">Searching…</p>';
+      fetch("/api/search?q=" + encodeURIComponent(query)).then(function (res) {
+        return res.json().then(function (data) {
+          return { ok: res.ok, data: data };
+        });
+      }).then(function (result) {
+        if (seq !== searchSeq) return;
+        if (!result.ok) {
+          resultsEl.innerHTML = '<p class="hint">' + escapeText((result.data && result.data.error) || "Search failed.") + "</p>";
+          return;
+        }
+        state.searchAlbums = result.data.albums || [];
+        state.searchTracks = result.data.tracks || [];
+        renderSearch();
+      }).catch(function () {
+        if (seq !== searchSeq) return;
+        resultsEl.innerHTML = '<p class="hint">Could not reach Terrace.</p>';
+      });
+    }
+
+    function openListedAlbum(album, back) {
+      if (!album) return;
+      state.openAlbum = album;
+      state.albumBack = back;
+      state.albumTracks = [];
+      resultsEl.innerHTML = '<p class="hint">Loading songs…</p>';
+      loadTracks(album).then(function (tracks) {
+        state.albumTracks = tracks;
+        renderAlbum();
+      }).catch(function (err) {
+        resultsEl.innerHTML = '<p class="hint">' + escapeText(err.message || "Could not load songs.") + "</p>";
+      });
+    }
+
+    function openAlbumAt(index) {
+      openListedAlbum(state.searchAlbums[index], "search");
+    }
+
+    function playSongAt(index) {
+      var item = state.searchTracks[index];
+      if (!item) return;
+      var track = trackFromSearch(item);
+      if (!keepSong(track)) {
+        showError("That song is set aside. Play all songs to hear it.");
+        return;
+      }
+      if (!track.albumId) {
+        state.queue = [track];
+        state.mode = "album";
+        state.index = 0;
+        playAt(0);
+        return;
+      }
+      var album = { id: track.albumId, artist: track.artist, title: "", ids: [track.albumId] };
+      loadTracks(album).then(function (tracks) {
+        var at = -1;
+        var i;
+        for (i = 0; i < tracks.length; i++) {
+          if (tracks[i].ratingKey === track.ratingKey) at = i;
+        }
+        if (at < 0) {
+          state.queue = [track];
+          state.mode = "album";
+          playAt(0);
+          return;
+        }
+        state.queue = filteredQueue(tracks);
+        at = 0;
+        for (i = 0; i < state.queue.length; i++) {
+          if (state.queue[i].ratingKey === track.ratingKey) at = i;
+        }
+        state.mode = "album";
+        playAt(at);
+      }).catch(function () {
+        state.queue = [track];
+        state.mode = "album";
+        playAt(0);
+      });
+    }
+
+    function playAlbumTrack(index) {
+      var picked = state.albumTracks[index];
+      if (!picked) return;
+      if (!keepSong(picked)) {
+        showError("That song is set aside. Play all songs to hear it.");
+        return;
+      }
+      var queue = filteredQueue(state.albumTracks);
+      var at = 0;
+      var i;
+      for (i = 0; i < queue.length; i++) {
+        if (queue[i].ratingKey === picked.ratingKey) at = i;
+      }
+      state.queue = queue;
+      state.mode = "album";
+      playAt(at);
+    }
+
+    function startShuffle() {
+      if (!state.outputId) {
+        showError("Choose a speaker first.");
+        openSheet();
+        return;
+      }
+      $("shuffle").disabled = true;
+      fetch("/api/shuffle?size=40").then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) throw new Error(data.error || "Could not shuffle.");
+          return data;
+        });
+      }).then(function (data) {
+        var rows = data.tracks || [];
+        var queue = [];
+        var i;
+        for (i = 0; i < rows.length; i++) queue.push(trackFromSearch(rows[i]));
+        queue = filteredQueue(queue);
+        if (!queue.length) {
+          showError("The library has no songs to shuffle.");
+          return;
+        }
+        state.queue = queue;
+        state.mode = "shuffle";
+        state.index = 0;
+        return playAt(0);
+      }).catch(function (err) {
+        showError(err.message || "Could not shuffle the library.");
+      }).then(function () {
+        $("shuffle").disabled = false;
+      });
+    }
+
+    function actionTarget(node) {
+      while (node && node !== resultsEl) {
+        if (node.getAttribute && node.getAttribute("data-action")) return node;
+        node = node.parentNode;
+      }
+      return null;
+    }
+
+    function openSheet() {
+      renderSheet();
+      sheetEl.hidden = false;
+    }
+
+    function closeSheet() {
+      sheetEl.hidden = true;
+    }
+
+    function renderSheet() {
+      var html = "";
+      var i;
+      var any = false;
+      for (i = 0; i < state.outputs.length; i++) {
+        var output = state.outputs[i];
+        if (output.kind !== "cast") continue;
+        any = true;
+        var on = output.id === state.outputId ? " on" : "";
+        html += '<button type="button" class="row' + on + '" data-speaker="' + escapeText(output.id) + '">'
+          + escapeText(output.name) + "</button>";
+      }
+      if (!any) {
+        html = '<p class="hint">' + escapeText(state.castError || "No speakers yet.") + "</p>";
+      }
+      sheetList.innerHTML = html;
+    }
+
+    function chooseSpeaker(node) {
+      while (node && node !== sheetList) {
+        if (node.getAttribute && node.getAttribute("data-speaker")) {
+          state.outputId = node.getAttribute("data-speaker");
+          saveOutput();
+          state.notice = "";
+          renderNow();
+          closeSheet();
+          return;
+        }
+        node = node.parentNode;
+      }
+    }
+
+    function scanSpeakers() {
+      var button = $("scan");
+      button.disabled = true;
+      button.textContent = "Looking…";
+      post("/api/cast/scan", {}).then(function (data) {
+        applyStatus(data);
+        renderNow();
+        renderSheet();
+      }).catch(function () {
+        showError("Could not look for speakers.");
+      }).then(function () {
+        button.disabled = false;
+        button.textContent = "Look for speakers";
+      });
+    }
+
+    function startAuth() {
+      $("auth-start").disabled = true;
+      post("/api/auth/start", {}).then(function (data) {
+        $("auth-start").disabled = false;
+        if (!data._ok) {
+          showError(data.error || "Could not start sign-in.");
+          return;
+        }
+        state.auth = data;
+        renderAuth();
+        if (!state.authPolling) {
+          state.authPolling = true;
+          pollAuth();
+        }
+      }).catch(function () {
+        $("auth-start").disabled = false;
+        showError("Could not reach Terrace.");
+      });
+    }
+
+    function pollAuth() {
+      if (!state.auth) {
+        state.authPolling = false;
+        return;
+      }
+      fetch("/api/auth/poll").then(function (res) {
+        return res.json();
+      }).then(function (data) {
+        applyStatus(data);
+        renderNow();
+        if (data.linked) {
+          state.auth = null;
+          state.authPolling = false;
+          renderAuth();
+          return;
+        }
+        setTimeout(pollAuth, 2000);
+      }).catch(function () {
+        setTimeout(pollAuth, 3000);
+      });
+    }
+
+    function maybeAdvance(wasPlaying, prevPos, end) {
+      if (state.serverQueue) return;
+      var finished = state.ownsQueue && wasPlaying && !state.advancing && !state.busy
+        && state.player.state === "IDLE"
+        && end > 4 && prevPos >= end - 4;
+      if (!finished) return;
+      var next = state.index + 1;
+      state.advancing = true;
+      var pending = Promise.resolve();
+      if (next >= state.queue.length && state.mode === "shuffle") pending = appendShuffle();
+      pending.then(function () {
+        if (next < state.queue.length) return playAt(next);
+      }).catch(function () {
+        showError("Could not play the next song.");
+      }).then(function () {
+        state.advancing = false;
+      });
+    }
+
+    function tick() {
+      var wasPlaying = state.player.playing;
+      var prevPos = state.player.position;
+      var end = state.player.duration;
+      if (state.busy || state.advancing) {
+        setTimeout(tick, 2000);
+        return;
+      }
+      fetch("/api/status").then(function (res) {
+        return res.json();
+      }).then(function (data) {
+        applyStatus(data);
+        renderNow();
+        if (!sheetEl.hidden) renderSheet();
+        maybeAdvance(wasPlaying, prevPos, (data.player && data.player.duration) || end);
+      }).catch(function () {}).then(function () {
+        setTimeout(tick, 2000);
+      });
+    }
+
+    function pinDots(count) {
+      var text = "";
+      var i;
+      for (i = 0; i < 4; i++) text += (i ? " " : "") + (i < count ? "●" : "○");
+      return text;
+    }
+
+    function renderPin() {
+      var title = "Enter PIN";
+      var help = "Enter your PIN.";
+      if (state.pinPurpose === "qr" && state.pinStep === "fresh") {
+        title = "Choose a PIN";
+        help = "Pick a 4-digit PIN. It shows the code a phone scans to open the Terrace remote.";
+      } else if (state.pinPurpose === "qr" && state.pinStep === "again") {
+        title = "Enter it again";
+        help = "Enter the same PIN to confirm.";
+      } else if (state.pinPurpose === "qr") {
+        title = "Show the code";
+        help = "Enter your PIN to show the code for the Terrace remote.";
+      } else if (state.pinPurpose === "block" && state.pinStep === "fresh") {
+        title = "Choose a PIN";
+        help = "Pick a 4-digit PIN. It confirms songs you never want to hear again.";
+      } else if (state.pinPurpose === "block" && state.pinStep === "again") {
+        title = "Enter it again";
+        help = "Enter the same PIN to confirm.";
+      } else if (state.pinPurpose === "block") {
+        title = "Confirm";
+        help = "Enter your PIN to set this song aside.";
+      } else if (state.pinPurpose === "reset") {
+        title = "Allow every song";
+        help = "Enter your PIN to remove every set-aside tag.";
+      } else if (state.pinPurpose === "list") {
+        title = "Unwanted songs";
+        help = "Enter your PIN to see songs set aside.";
+      }
+      $("pin-title").textContent = title;
+      $("pin-help").textContent = help;
+      $("pin-dots").textContent = pinDots(state.pinDigits.length);
+      $("pin-error").textContent = state.pinError || "";
+      if ($("pin-pad").getAttribute("data-built") === "1") return;
+      var keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "delete", "0"];
+      var html = "";
+      var i;
+      for (i = 0; i < keys.length; i++) {
+        var label = keys[i] === "delete" ? "Delete" : keys[i];
+        html += '<button type="button" data-pin-key="' + keys[i] + '">' + label + "</button>";
+      }
+      $("pin-pad").innerHTML = html;
+      $("pin-pad").setAttribute("data-built", "1");
+    }
+
+    function openPin(purpose) {
+      if (purpose === "block" && !state.player.ratingKey) {
+        showError("Nothing is playing.");
+        return;
+      }
+      if (purpose === "reset" && !state.playback.count) return;
+      if ((purpose === "reset" || purpose === "list") && !state.playback.pinSet) {
+        showError("Choose a PIN by setting a song aside first.");
+        return;
+      }
+      state.pinPurpose = purpose;
+      state.pinDigits = "";
+      state.pinDraft = "";
+      state.pinError = "";
+      state.pinStep = (purpose === "block" || purpose === "qr") && !state.playback.pinSet ? "fresh" : "enter";
+      renderPin();
+      $("pin-sheet").hidden = false;
+    }
+
+    function closePin() {
+      state.pinPurpose = "";
+      state.pinDigits = "";
+      state.pinError = "";
+      $("pin-sheet").hidden = true;
+    }
+
+    function submitPlaybackPin(pin) {
+      var purpose = state.pinPurpose;
+      var body = { action: purpose, pin: pin };
+      if (purpose === "block") {
+        body.ratingKey = state.player.ratingKey;
+        body.title = state.player.title || "";
+        body.artist = state.player.artist || "";
+      }
+      post("/api/playback", body).then(function (data) {
+        if (!data._ok) {
+          state.pinDigits = "";
+          state.pinError = data.error || "That PIN was not accepted.";
+          if (data.pinSet) state.playback.pinSet = true;
+          renderPin();
+          return;
+        }
+        applyStatus(data);
+        closePin();
+        if (purpose === "list") {
+          state.listPin = pin;
+          state.listSongs = data.songs || [];
+          state.notice = "";
+          renderNow();
+          renderList();
+          $("list-sheet").hidden = false;
+          return;
+        }
+        if (purpose === "qr") {
+          state.qrImage = data.qr || "";
+          state.notice = state.qrImage ? "" : "Could not make the code.";
+          renderNow();
+          return;
+        }
+        state.notice = purpose === "reset" ? "Every song can play again." : "Set aside. Skip unwanted will leave it out.";
+        renderNow();
+      }).catch(function () {
+        state.pinError = "Could not reach Terrace.";
+        renderPin();
+      });
+    }
+
+    function renderList() {
+      var rows = state.listSongs || [];
+      var html = "";
+      var i;
+      if (!rows.length) html = '<p class="hint">No songs are set aside.</p>';
+      for (i = 0; i < rows.length; i++) {
+        var song = rows[i];
+        html += '<label class="row check"><input type="checkbox" checked data-release="'
+          + escapeText(song.ratingKey || "") + '"><span><strong>'
+          + escapeText(song.title || "Untitled") + "</strong><span>"
+          + escapeText(song.artist || "") + "</span></span></label>";
+      }
+      $("list-rows").innerHTML = html;
+    }
+
+    function closeList() {
+      state.listPin = "";
+      state.listSongs = [];
+      $("list-sheet").hidden = true;
+    }
+
+    function releaseSong(key, box) {
+      post("/api/playback", { action: "release", pin: state.listPin, ratingKey: key }).then(function (data) {
+        if (!data._ok) {
+          if (box) box.checked = true;
+          showError(data.error || "Could not restore that song.");
+          return;
+        }
+        applyStatus(data);
+        state.listSongs = data.songs || [];
+        state.notice = "That song can play again.";
+        renderList();
+        renderNow();
+      }).catch(function () {
+        if (box) box.checked = true;
+        showError("Could not reach Terrace.");
+      });
+    }
+
+    function pressPin(key) {
+      if (key === "delete") {
+        state.pinDigits = state.pinDigits.slice(0, -1);
+        state.pinError = "";
+        renderPin();
+        return;
+      }
+      if (state.pinDigits.length >= 4) return;
+      state.pinDigits += key;
+      state.pinError = "";
+      renderPin();
+      if (state.pinDigits.length < 4) return;
+      if (state.pinStep === "fresh") {
+        state.pinDraft = state.pinDigits;
+        state.pinDigits = "";
+        state.pinStep = "again";
+        renderPin();
+        return;
+      }
+      if (state.pinStep === "again" && state.pinDigits !== state.pinDraft) {
+        state.pinDigits = "";
+        state.pinDraft = "";
+        state.pinStep = "fresh";
+        state.pinError = "Those didn't match. Start again.";
+        renderPin();
+        return;
+      }
+      submitPlaybackPin(state.pinDigits);
+    }
+
+    function setPlaybackMode(mode) {
+      post("/api/playback", { action: "mode", mode: mode }).then(function (data) {
+        if (!data._ok) {
+          showError(data.error || "Could not change playback.");
+          return;
+        }
+        applyStatus(data);
+        state.notice = mode === "all" ? "Playing every song, including ones you set aside." : "Skipping songs you set aside.";
+        renderNow();
+      }).catch(function () {
+        showError("Could not reach Terrace.");
+      });
+    }
+
+    function boot() {
+      loadPrefs();
+      renderNow();
+      fetch("/api/status").then(function (res) {
+        return res.json();
+      }).then(function (data) {
+        applyStatus(data);
+        state.notice = "";
+        renderNow();
+      }).catch(function () {
+        showError("Cannot reach Terrace. Open this page from the Terrace server.");
+      });
+      setTimeout(tick, 2000);
+    }
+
+    artEl.addEventListener("load", function () {
+      var current = artEl.getAttribute("data-id") || "";
+      var needle = "/api/art/" + current;
+      var src = String(artEl.src || "");
+      if (current && src.indexOf(needle) === src.length - needle.length) artEl.hidden = false;
+    });
+    artEl.addEventListener("error", function () {
+      artEl.hidden = true;
+    });
+    $("prev").addEventListener("click", function () {
+      if (state.player.position > 3) {
+        post("/api/transport", { action: "seek", position: 0 }).then(function (data) {
+          applyStatus(data);
+          state.player.position = 0;
+          renderNow();
+        }).catch(function () {
+          showError("Could not reach Terrace.");
+        });
+        return;
+      }
+      step(-1);
+    });
+    $("next").addEventListener("click", function () { step(1); });
+    $("toggle").addEventListener("click", onToggle);
+    $("stop").addEventListener("click", onStop);
+    $("qr-show").addEventListener("click", function () { openPin("qr"); });
+    $("block").addEventListener("click", function () { openPin("block"); });
+    $("show-unwanted").addEventListener("click", function () { openPin("list"); });
+    $("reset-block").addEventListener("click", function () { openPin("reset"); });
+    $("list-close").addEventListener("click", closeList);
+    $("list-sheet").addEventListener("click", function (event) {
+      if (event.target === $("list-sheet")) closeList();
+    });
+    $("list-rows").addEventListener("change", function (event) {
+      var node = event.target;
+      if (!node || !node.getAttribute) return;
+      var key = node.getAttribute("data-release");
+      if (!key || node.checked) return;
+      releaseSong(key, node);
+    });
+    $("mode-skip").addEventListener("click", function () { setPlaybackMode("blacklist"); });
+    $("mode-all").addEventListener("click", function () { setPlaybackMode("all"); });
+    $("pin-close").addEventListener("click", closePin);
+    $("pin-pad").addEventListener("click", function (event) {
+      var node = event.target;
+      if (!node || !node.getAttribute) return;
+      var key = node.getAttribute("data-pin-key");
+      if (key) pressPin(key);
+    });
+    $("speaker").addEventListener("click", openSheet);
+    $("sheet-close").addEventListener("click", closeSheet);
+    $("sheet").addEventListener("click", function (event) {
+      if (event.target === sheetEl) closeSheet();
+    });
+    $("scan").addEventListener("click", scanSpeakers);
+    sheetList.addEventListener("click", function (event) { chooseSpeaker(event.target); });
+    $("shuffle").addEventListener("click", startShuffle);
+    $("decades").addEventListener("click", function () { showGroups("decade"); });
+    $("genres").addEventListener("click", function () { showGroups("genre"); });
+    $("auth-start").addEventListener("click", startAuth);
+    qEl.addEventListener("input", function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(runSearch, 300);
+    });
+    qEl.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.keyCode === 13) {
+        clearTimeout(searchTimer);
+        runSearch();
+      }
+    });
+    resultsEl.addEventListener("click", function (event) {
+      var target = actionTarget(event.target);
+      if (!target) return;
+      var action = target.getAttribute("data-action");
+      var index = Number(target.getAttribute("data-index"));
+      if (action === "home") {
+        renderHome();
+        return;
+      }
+      if (action === "groups") {
+        renderGroupList();
+        return;
+      }
+      if (action === "group") {
+        var name = (state.groupOrder || [])[index];
+        state.groupName = name || "";
+        state.groupAlbums = (state.groupMap && name) ? state.groupMap[name] : [];
+        renderGroupAlbums();
+        return;
+      }
+      if (action === "play-group") {
+        playGroup(false);
+        return;
+      }
+      if (action === "shuffle-group") {
+        playGroup(true);
+        return;
+      }
+      if (action === "group-album") {
+        openListedAlbum((state.groupAlbums || [])[index], "group");
+        return;
+      }
+      if (action === "back") {
+        if (state.albumBack === "group") {
+          renderGroupAlbums();
+          return;
+        }
+        if (qEl.value.replace(/^\s+|\s+$/g, "")) renderSearch();
+        else renderHome();
+        return;
+      }
+      if (action === "album") openAlbumAt(index);
+      if (action === "song") playSongAt(index);
+      if (action === "track") playAlbumTrack(index);
+    });
+
+    var volTimer = 0;
+    volEl.addEventListener("input", function () {
+      state.volDragging = true;
+      state.volume = Number(volEl.value) / 100;
+      volLabel.textContent = volEl.value;
+      clearTimeout(volTimer);
+      volTimer = setTimeout(function () {
+        saveVolume();
+        post("/api/transport", { action: "volume", value: state.volume }).catch(function () {});
+      }, 200);
+    });
+    volEl.addEventListener("change", function () {
+      state.volDragging = false;
+      state.volume = Number(volEl.value) / 100;
+      volLabel.textContent = volEl.value;
+      saveVolume();
+      post("/api/transport", { action: "volume", value: state.volume }).catch(function () {});
+    });
+    seekEl.addEventListener("input", function () {
+      state.scrubbing = true;
+      posEl.textContent = fmt(seekEl.value);
+    });
+    function commitSeek() {
+      if (!state.scrubbing) return;
+      state.scrubbing = false;
+      var position = Number(seekEl.value);
+      state.player.position = position;
+      post("/api/transport", { action: "seek", position: position }).then(function (data) {
+        applyStatus(data);
+        state.player.position = position;
+        renderNow();
+      }).catch(function () {
+        showError("Could not move within the song.");
+      });
+    }
+    seekEl.addEventListener("change", commitSeek);
+    seekEl.addEventListener("touchend", commitSeek);
+
+    document.documentElement.setAttribute("data-ready", "1");
+    boot();
+  </script>
+</body>
+</html>

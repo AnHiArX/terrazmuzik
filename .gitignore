@@ -1,0 +1,20 @@
+.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+*.log
+*.pid
+
+# Runtime secrets and the Plex token. Never commit this directory.
+data/
+
+# Local backups and drafts. They are not the release.
+InstallV1_BKP/
+*BKP*
+install/setup-wizardGROK.py
+
+# Built Mac app. setup-command.command compiles it from the Swift source.
+install/HomemuzikSetup.app/
+
+# Raspberry Pi mechanical drawings. Not ours to republish.
+reference/

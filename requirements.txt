@@ -1,0 +1,2 @@
+# Terrace talks to Cast speakers through this package. Pip installs its dependencies.
+PyChromecast==14.0.10

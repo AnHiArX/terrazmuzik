@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security report
+    url: mailto:info@liganode.com
+    about: Email a vulnerability. Do not open a public issue for a token, a password, or an unfixed security defect.
