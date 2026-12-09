@@ -19,7 +19,7 @@ Give LigaNode a reasonable time to answer before you publish the details. A publ
 
 ## What to expect from the program
 
-- The Plex token stays on the server, in `data/session.json`, mode 600. The remote page does not receive it.
+- The Plex token stays on the server, in `data/session.json`, mode 600. The remote page does not receive it. A song played on this device is fetched through the player, and that address does not include the token.
 - The setup password stays in memory for that run. It is not written to the preferences file or the log.
 - The household playback PIN is a convenience for people in the house. It is not a boundary against another person on the same network.
 - Do not publish port 8787 or port 32400 on the router.

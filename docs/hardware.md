@@ -2,9 +2,9 @@
 
 These notes are for a 7-inch case. The room player runs without it. Install steps and the license are in the repository README.
 
-A portrait music player for a covered terrace. It shows a simple touch screen, plays a Plex library, and sends the sound to a Google Cast speaker. Bluetooth is optional. The player itself has one wire, the power lead.
+A portrait music player for a covered terrace. It shows a simple touch screen and plays a Plex library. The sound can go to a Google Cast speaker, or to the speakers, headphones, or Bluetooth headset already in use on the device that has the page open. The player itself has one wire, the power lead.
 
-The screen is the official 7-inch Raspberry Pi Touch Display 2. A Raspberry Pi 5 sits on the back of that panel, inside a printed shell. The Pi is the remote. The Cast speaker pulls the music from the Plex server over Wi-Fi, so there is no audio cable.
+The screen is the official 7-inch Raspberry Pi Touch Display 2. A Raspberry Pi 5 sits on the back of that panel, inside a printed shell. The Pi is one way to open the page. A Cast speaker pulls the music from the Plex server over Wi-Fi, so there is no audio cable. This device plays in the browser instead.
 
 This folder has two things you can use before the parts arrive:
 
@@ -17,7 +17,7 @@ The shelves in the interface are samples, so the feel can be judged without a se
 
 | Part | Why this one | About |
 | --- | --- | --- |
-| Raspberry Pi 5, 4 GB | Wi-Fi reaches Plex and the Cast speaker. Bluetooth is on the board if you want it later. 4 GB is enough. | $105 official, April 2026. Street price moves with memory costs. |
+| Raspberry Pi 5, 4 GB | Wi-Fi reaches Plex and the Cast speaker. The page can also play on this Pi's current audio output. 4 GB is enough. | $105 official, April 2026. Street price moves with memory costs. |
 | Official 27 W USB-C power supply | The only cable. A phone charger is a poor match for a Pi 5. | $12 |
 | Touch Display 2, 7-inch | Portrait, 720×1280, anti-glare, about 500 nits. In production until at least January 2030. The box includes the ribbon cables, the GPIO power lead, and the screws that hold the Pi. | $60 list |
 | microSD card, 32 GB or 64 GB, A2 | The Pi boots from this. Flash it before the case is closed. | $10 |
@@ -29,7 +29,7 @@ The shelves in the interface are samples, so the feel can be judged without a se
 
 Roughly $200 before tax, plus filament and the Cast speaker. Buy the display, the Pi, and the official power supply from a Raspberry Pi reseller so the cables in the display box match.
 
-Skip an internal speaker. A driver behind a 7-inch panel will not fill a terrace. Bluetooth is there if you later pair a speaker and pick it in the sound list. It is not required.
+Skip an internal speaker. A driver behind a 7-inch panel will not fill a terrace. A Bluetooth headset already connected to the Pi, iPad, or phone can be picked in the sound list. It is not required.
 
 ## What not to expect outdoors
 
@@ -79,14 +79,14 @@ Opening `ui/index.html` itself only shows the sample shelves. Sign-in and Cast n
 ./serve.sh
 ```
 
-Then open http://127.0.0.1:8787 . Settings is the last tab. Sign in there with a Plex code, then pick the Cast speaker for the terrace. Nothing plays until you pick one. The Plex token stays in `data/session.json` on this Mac and is not shown in the browser.
+Then open http://127.0.0.1:8787 . Settings is the last tab. Sign in there with a Plex code, then pick where the sound goes. Nothing plays until you pick one. This device and Bluetooth use the audio already selected on that computer. The Plex token stays in `data/session.json` and is not shown in the browser.
 
 - Home is albums and three playlists.
 - An album opens its songs. Play starts the song and goes to the now-playing screen.
 - The bar above the tabs is the song that is on. Tap it to return. Pause is on the right of that bar.
 - Search matches albums, artists, and songs in the sample shelves.
-- Volume is on the now-playing screen. It starts at 35 so the terrace is not surprised. On the real player this is the Cast speaker's volume.
-- The pill at the top right is the sound output. Tap it. Google Cast is the list that matters. Bluetooth is under Optional. The names in the sample are stand-ins.
+- Volume is on the now-playing screen. It starts at 35 so the terrace is not surprised. On a Cast speaker this is that speaker's volume. On an iPhone or iPad, the side buttons control This device.
+- The pill at the top right is the sound output. Tap it. This device and Bluetooth are first. Google Cast follows. The names in the sample are stand-ins.
 
 The sample names are invented. Nothing here is from a real catalogue.
 
@@ -95,8 +95,8 @@ The sample names are invented. Nothing here is from a real catalogue.
 1. Flash Raspberry Pi OS, 64-bit, with the desktop, onto the microSD card. Do this before the card is shut inside the case.
 2. Connect the display the way the booklet shows: ribbon to the Pi 5 display socket, power lead from the GPIO header. The display has no supply of its own.
 3. Boot once on a desk. In Screen Configuration, rotate so the picture is upright with the cable notch at the bottom.
-4. Put the Cast speaker on the same Wi-Fi as the Plex server. The Pi does not play the music itself. It tells that speaker what to play, and the speaker streams from Plex. The browser on the Pi cannot do this on its own, so a small service on the Pi speaks the Cast protocol. The usual library for that is pychromecast.
-5. Optional only: pair a Bluetooth speaker in Raspberry Pi OS if you want a second way to listen. Pick it in the sound list when you want it. Leave it unused otherwise.
+4. Put the Cast speaker on the same Wi-Fi as the Plex server. For Cast, the browser asks a small service to speak the Cast protocol, and the speaker streams from Plex. The usual library for that is pychromecast. Pick This device when the sound should come from the Pi, iPad, or computer that has the page open.
+5. Optional: connect a Bluetooth headset in the device's own settings, then pick Bluetooth in the sound list. Leave it unused otherwise.
 6. Chromium in kiosk mode shows the touch face in `ui/`. Wiring that face to your library, and to the real Cast devices, is the next piece of work.
 
 Taking the back off is four screws. That is also how the card comes out if the system needs to be reflashed.

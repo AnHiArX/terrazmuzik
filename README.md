@@ -1,6 +1,6 @@
 # TerrazMuzik
 
-TerrazMuzik is a room player for a music library on a computer you control. A small service on the home network holds the queue. Cast speakers play the sound. An old iPad, or any computer with a plain browser, opens one page and becomes the remote. Nothing is installed on that device.
+TerrazMuzik is a room player for a music library on a computer you control. A small service on the home network holds the queue. A Cast speaker can play the sound, and so can the phone, tablet, or computer that has the page open. That device uses its current speakers, headphones, or a Bluetooth headset it is already using. Nothing is installed on that device.
 
 Works with Plex. Plex is not part of this name, and this project does not ship the Plex server or the Plex logo.
 
@@ -25,7 +25,7 @@ The Ubuntu and Debian installer has been installed and used. The RPM installer a
 
 ## What this is for
 
-The modern Plex site and the current Plex apps need a new system. An iPad that no longer receives updates cannot run them. The TerrazMuzik remote is one page. The server keeps the queue when that screen sleeps, so the room can keep playing.
+The modern Plex site and the current Plex apps need a new system. An iPad that no longer receives updates cannot run them. The TerrazMuzik remote is one page. On a Cast speaker, the server keeps the queue when that screen sleeps, so the room can keep playing. This device and Bluetooth play in the browser, so they pause if that page sleeps.
 
 One remote on a table is enough for a shared room. A guest does not get the Plex login. The login stays in `data/session.json` on the home server, and the browser never receives that token.
 
@@ -71,7 +71,7 @@ python3 -m venv .venv
 ./serve.sh
 ```
 
-Open `http://127.0.0.1:8787`. Sign in from Settings with a Plex code, then pick a Cast speaker. Nothing plays until a speaker is selected. `./serve.sh` listens on this computer only until you set `TERRACE_HOST=0.0.0.0`.
+Open `http://127.0.0.1:8787`. Sign in from Settings with a Plex code, then pick where the sound goes. Nothing plays until you pick one. This device uses the speakers or headphones already selected on that phone or computer. Bluetooth uses a headset that device is already using. A Cast speaker keeps the queue going if the screen sleeps, and it blends the last 5 seconds into the next song. `./serve.sh` listens on this computer only until you set `TERRACE_HOST=0.0.0.0`.
 
 ## Repository layout
 

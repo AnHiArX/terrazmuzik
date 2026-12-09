@@ -2,6 +2,12 @@
 
 The public download page records the archive people install. Source changes are listed here. Versions follow MAJOR.MINOR.PATCH.
 
+## 0.3.3 - 2026-12-09
+
+- The sound list adds This device and Bluetooth, on the main page and on the remote page (`/remote` and `/remote.html`). This device plays through the phone, tablet, or computer's current speakers or headphones. Bluetooth plays through a headset that device is already using. On a browser that can list audio outputs, Bluetooth can ask which one. On the remote, Play starts the sound on that iPad.
+- Cast speakers, the server queue, shuffle, decades, genres, the playback PIN, and the old-browser remote stay. A Cast speaker still blends the last 5 seconds and keeps playing if the screen sleeps. This device starts the next song when the current one ends, and it stops if that page sleeps.
+- The browser receives the song through the player. That address does not include the Plex token.
+
 ## 0.3.2 - 2026-12-05
 
 - The player uses the computer's first private LAN address for the crossfade mix. It no longer prefers one subnet. Set `TERRACE_ADVERTISE_HOST` when the computer has more than one LAN address.

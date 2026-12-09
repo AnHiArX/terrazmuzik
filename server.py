@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Local service for the terrace player.
 
-Serves the screen, signs in to Plex, and sends playback to a Google Cast speaker.
-The Plex token stays in data/session.json and is never sent to the browser.
+Serves the screen, signs in to Plex, and sends playback to a Google Cast speaker
+or to the browser that pressed play. Browser playback uses that device's default
+audio output, or a Bluetooth headset selected there. The Plex token stays in
+data/session.json and is never sent to the browser.
 """
 
 import base64
@@ -22,7 +24,7 @@ from collections import defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, quote, urlencode, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 from urllib.request import Request, urlopen
 
 import terrace_qr
@@ -48,7 +50,11 @@ PLAYER = {
     "state": "",
     "error": None,
     "rating_key": "",
+    "output": "",
+    "listener": "",
+    "generation": 0,
 }
+LOCAL_OUTPUTS = ("local", "bluetooth")
 CAST_LOCK = threading.Lock()
 ACTIVE_CAST = {"cast": None, "browser": None}
 
@@ -290,20 +296,60 @@ def public_status():
         "library": SESSION.get("library_name"),
         "outputs": public_outputs(),
         "castError": CAST.get("error"),
-        "player": {
-            "playing": PLAYER["playing"],
-            "position": PLAYER["position"],
-            "duration": PLAYER["duration"],
-            "title": PLAYER["title"],
-            "artist": PLAYER["artist"],
-            "albumId": PLAYER["album_id"],
-            "track": PLAYER["track"],
-            "state": PLAYER.get("state") or "",
-            "error": PLAYER["error"],
-            "ratingKey": PLAYER.get("rating_key") or "",
-        },
+        "player": player_view(),
         "queue": queue_status(),
         "playback": playback_view(),
+    }
+
+
+def local_output(device_id):
+    return device_id in LOCAL_OUTPUTS
+
+
+def active_output_id():
+    """Output that pause, seek, and skip should control.
+
+    A live queue wins. After that queue is cleared, the song that just started
+    wins, so This device is not left pointing at the previous Cast speaker.
+    """
+    with QUEUE_LOCK:
+        if QUEUE.get("active") and QUEUE.get("device_id"):
+            return str(QUEUE.get("device_id") or "")
+    return str(PLAYER.get("output") or "")
+
+
+def public_error(exc):
+    """A playback error safe to show in the browser. The Plex token stays here."""
+    text = str(exc)
+    token = str(SESSION.get("token") or "")
+    if token:
+        text = text.replace(token, "")
+    if "X-Plex-Token" in text:
+        return "Playback did not start."
+    return text[:300]
+
+
+def player_view():
+    output = str(PLAYER.get("output") or "")
+    key = str(PLAYER.get("rating_key") or "")
+    audible = bool(PLAYER.get("playing") or PLAYER.get("state") in ("PLAYING", "PAUSED"))
+    local = local_output(output) and bool(key) and audible
+    return {
+        "playing": PLAYER["playing"],
+        "position": PLAYER["position"],
+        "duration": PLAYER["duration"],
+        "title": PLAYER["title"],
+        "artist": PLAYER["artist"],
+        "albumId": PLAYER["album_id"],
+        "track": PLAYER["track"],
+        "state": PLAYER.get("state") or "",
+        "error": PLAYER["error"],
+        "ratingKey": key,
+        "output": output,
+        "local": local,
+        "stream": f"/api/stream/{quote(key, safe='')}" if local else "",
+        "listener": PLAYER.get("listener") or "",
+        "generation": int(PLAYER.get("generation") or 0),
     }
 
 
@@ -312,6 +358,11 @@ def public_outputs():
         {"id": item["id"], "kind": "cast", "name": item["name"]}
         for item in CAST["devices"]
     ]
+    rows.append({
+        "id": "local",
+        "kind": "local",
+        "name": "This device",
+    })
     rows.append({
         "id": "bluetooth",
         "kind": "bluetooth",
@@ -641,7 +692,7 @@ def stream_for(rating_key):
         "alac": "audio/mp4",
     }
     if container not in types:
-        raise RuntimeError(f"This song is a {container or 'unknown'} file, which the speaker cannot play directly.")
+        raise RuntimeError(f"This song is a {container or 'unknown'} file, which cannot be played directly.")
     return f"{base}{part_key}?X-Plex-Token={quote(token)}", types[container], meta
 
 
@@ -851,6 +902,7 @@ def clear_queue():
         QUEUE["active"] = False
         QUEUE["items"] = []
         QUEUE["index"] = 0
+        QUEUE["device_id"] = ""
         QUEUE["heard"] = False
         QUEUE["expected_end"] = 0.0
         QUEUE["advancing"] = False
@@ -903,17 +955,23 @@ def remember_track(item, device_id, volume, index):
         "state": "PLAYING",
         "error": None,
         "rating_key": str(item.get("ratingKey") or ""),
+        "output": device_id,
+        "generation": int(PLAYER.get("generation") or 0) + 1,
     })
 
 
 def play_queued_item(item, device_id, volume, index, restart_app=True, cast_volume=None):
-    url, content_type, meta = stream_for(item["ratingKey"])
-    level = volume if cast_volume is None else cast_volume
-    cast_play(device_id, url, content_type, meta, level, restart_app=restart_app)
+    _url, _content_type, meta = stream_for(item["ratingKey"])
     played = dict(item)
     played["title"] = meta.get("title") or item.get("title") or ""
     played["artist"] = meta.get("grandparentTitle") or item.get("artist") or ""
     played["ratingKey"] = str(item.get("ratingKey") or "")
+    if local_output(device_id):
+        stop_active_cast()
+        remember_track(played, device_id, volume, index)
+        return
+    level = volume if cast_volume is None else cast_volume
+    cast_play(device_id, _url, _content_type, meta, level, restart_app=restart_app)
     remember_track(played, device_id, volume, index)
 
 
@@ -1241,7 +1299,7 @@ def volume_crossfade(token, nxt_index):
     try:
         played = play_queue_index(nxt_index, cast_volume=0, restart_app=False)
     except Exception as exc:
-        PLAYER["error"] = str(exc)
+        PLAYER["error"] = public_error(exc)
         return False
     if not played or not handoff_alive(token):
         return False
@@ -1280,7 +1338,7 @@ def run_handoff(token, index, nxt_index):
             return
         volume_crossfade(token, nxt_index)
     except Exception as exc:
-        PLAYER["error"] = str(exc)
+        PLAYER["error"] = public_error(exc)
     finally:
         with QUEUE_LOCK:
             if QUEUE.get("fade_token") == token:
@@ -1352,6 +1410,8 @@ def consider_queue_advance():
         heard = QUEUE["heard"]
         expected = QUEUE["expected_end"]
         item_duration = 0.0
+        if local_output(QUEUE.get("device_id")):
+            return
         if QUEUE["items"]:
             try:
                 item_duration = float(QUEUE["items"][QUEUE["index"]].get("duration") or 0)
@@ -1410,7 +1470,7 @@ def consider_queue_advance():
         try:
             play_queue_index(mix_index, restart_app=True)
         except Exception as exc:
-            PLAYER["error"] = str(exc)
+            PLAYER["error"] = public_error(exc)
             PLAYER["playing"] = False
         return
     if player_state == "PLAYING" and expect_mix:
@@ -1424,7 +1484,7 @@ def consider_queue_advance():
         try:
             move_queue(1)
         except Exception as exc:
-            PLAYER["error"] = str(exc)
+            PLAYER["error"] = public_error(exc)
             PLAYER["playing"] = False
 
 
@@ -1513,14 +1573,15 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
-        if args and str(args[0]).startswith("GET /api/art"):
+        if args and str(args[0]).startswith(("GET /api/art", "GET /api/stream")):
             return
         super().log_message(fmt, *args)
 
     def do_GET(self):
         parsed = urlparse(self.path)
         if parsed.path == "/api/status":
-            read_cast_player()
+            if not local_output(PLAYER.get("output")):
+                read_cast_player()
             return self.send_json(public_status())
         if parsed.path == "/api/library/stamp":
             try:
@@ -1554,12 +1615,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": str(exc)}, 502)
         if parsed.path.startswith("/api/art/"):
             return self.send_art(parsed.path.rsplit("/", 1)[-1])
+        if parsed.path.startswith("/api/stream/"):
+            return self.send_stream(parsed.path.rsplit("/", 1)[-1])
         if parsed.path.startswith("/api/crossfade/"):
             return self.send_crossfade(parsed.path.rsplit("/", 1)[-1])
         if parsed.path == "/api/auth/poll":
             return self.poll_auth()
         if parsed.path.startswith("/api/"):
             return self.send_json({"error": "Not found"}, 404)
+        if parsed.path in ("/remote", "/remote/"):
+            return self.send_file("/remote.html")
         return self.send_file(parsed.path)
 
     def do_POST(self):
@@ -1637,9 +1702,8 @@ class Handler(BaseHTTPRequestHandler):
     def checked_output(self, device_id):
         if not SESSION.get("token"):
             return None, ( {"error": "Sign in to Plex first."}, 400 )
-        if device_id == "bluetooth":
-            PLAYER["error"] = "Bluetooth plays from the Pi after a speaker is paired. This Mac cannot send it."
-            return None, (public_status(), 400)
+        if local_output(device_id):
+            return {"id": device_id, "kind": "local"}, None
         device = next((item for item in CAST["devices"] if item["id"] == device_id), None)
         if device is None:
             PLAYER["error"] = "Choose a Cast speaker in Settings. The sample names are not real devices."
@@ -1657,11 +1721,15 @@ class Handler(BaseHTTPRequestHandler):
         if rejected:
             return self.send_json(*rejected)
         clear_queue()
+        PLAYER["listener"] = str(body.get("listener") or "")
         try:
             url, content_type, meta = stream_for(rating_key)
-            cast_play(device_id, url, content_type, meta, body.get("volume", 0.35))
+            if local_output(device_id):
+                stop_active_cast()
+            else:
+                cast_play(device_id, url, content_type, meta, body.get("volume", 0.35))
         except Exception as exc:
-            PLAYER["error"] = str(exc)
+            PLAYER["error"] = public_error(exc)
             PLAYER["playing"] = False
             return self.send_json(public_status(), 502)
         PLAYER.update({
@@ -1674,6 +1742,9 @@ class Handler(BaseHTTPRequestHandler):
             "track": int(body.get("track") or 0),
             "error": None,
             "rating_key": str(rating_key),
+            "state": "PLAYING",
+            "output": device_id,
+            "generation": int(PLAYER.get("generation") or 0) + 1,
         })
         return self.send_json(public_status())
 
@@ -1722,6 +1793,7 @@ class Handler(BaseHTTPRequestHandler):
             volume = float(body.get("volume", 0.35))
         except (TypeError, ValueError):
             volume = 0.35
+        PLAYER["listener"] = str(body.get("listener") or "")
         cancel_handoff(restore=False)
         with QUEUE_LOCK:
             QUEUE["items"] = tracks
@@ -1742,7 +1814,7 @@ class Handler(BaseHTTPRequestHandler):
             with QUEUE_LOCK:
                 QUEUE["active"] = False
                 QUEUE["advancing"] = False
-            PLAYER["error"] = str(exc)
+            PLAYER["error"] = public_error(exc)
             PLAYER["playing"] = False
             return self.send_json(public_status(), 502)
         finally:
@@ -1752,8 +1824,10 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(public_status())
 
     def transport(self, body):
-        cast = ACTIVE_CAST.get("cast")
         action = body.get("action")
+        if local_output(active_output_id()):
+            return self.transport_local(body)
+        cast = ACTIVE_CAST.get("cast")
         if action in ("stop", "pause", "next", "previous", "seek"):
             cancel_handoff(restore=action != "stop")
         if cast is None:
@@ -1790,7 +1864,81 @@ class Handler(BaseHTTPRequestHandler):
                 SEEK_HOLD["until"] = time.time() + 2.5
                 SEEK_HOLD["position"] = int(position)
         except Exception as exc:
-            PLAYER["error"] = str(exc)
+            PLAYER["error"] = public_error(exc)
+        return self.send_json(public_status())
+
+    def transport_local(self, body):
+        action = body.get("action")
+        if action in ("stop", "pause", "next", "previous", "seek", "ended"):
+            cancel_handoff(restore=False)
+        try:
+            if action == "stop":
+                clear_queue()
+                stop_active_cast()
+                PLAYER["playing"] = False
+                PLAYER["state"] = "IDLE"
+                PLAYER["rating_key"] = ""
+                PLAYER["title"] = ""
+                PLAYER["artist"] = ""
+            elif action == "pause":
+                PLAYER["playing"] = False
+                PLAYER["state"] = "PAUSED"
+            elif action == "play":
+                PLAYER["playing"] = True
+                PLAYER["state"] = "PLAYING"
+            elif action == "next":
+                if not move_queue(1):
+                    PLAYER["playing"] = False
+                    PLAYER["state"] = "IDLE"
+            elif action == "previous":
+                if not move_queue(-1):
+                    PLAYER["position"] = 0
+                    PLAYER["generation"] = int(PLAYER.get("generation") or 0) + 1
+            elif action == "ended":
+                key = str(body.get("ratingKey") or "")
+                current = str(PLAYER.get("rating_key") or "")
+                if key and current and key != current:
+                    return self.send_json(public_status())
+                with QUEUE_LOCK:
+                    busy = bool(QUEUE.get("advancing"))
+                if busy:
+                    return self.send_json(public_status())
+                if not move_queue(1):
+                    PLAYER["playing"] = False
+                    PLAYER["state"] = "IDLE"
+                    PLAYER["rating_key"] = ""
+            elif action == "volume":
+                try:
+                    level = max(0, min(1, float(body.get("value") or 0)))
+                except (TypeError, ValueError):
+                    level = 0
+                with QUEUE_LOCK:
+                    QUEUE["volume"] = level
+            elif action == "seek":
+                try:
+                    position = max(0, int(float(body.get("position") or 0)))
+                except (TypeError, ValueError):
+                    position = 0
+                PLAYER["position"] = position
+                PLAYER["generation"] = int(PLAYER.get("generation") or 0) + 1
+                SEEK_HOLD["until"] = time.time() + 2.5
+                SEEK_HOLD["position"] = position
+            elif action == "progress":
+                key = str(body.get("ratingKey") or "")
+                current = str(PLAYER.get("rating_key") or "")
+                if key and current and key != current:
+                    return self.send_json(public_status())
+                if time.time() >= SEEK_HOLD["until"]:
+                    try:
+                        position = max(0, int(float(body.get("position") or 0)))
+                    except (TypeError, ValueError):
+                        position = PLAYER["position"]
+                    PLAYER["position"] = position
+                if PLAYER["position"] > 4:
+                    with QUEUE_LOCK:
+                        QUEUE["heard"] = True
+        except Exception as exc:
+            PLAYER["error"] = public_error(exc)
         return self.send_json(public_status())
 
     def playback(self, body):
@@ -1829,7 +1977,7 @@ class Handler(BaseHTTPRequestHandler):
                         index = QUEUE["index"]
                     play_queue_index(index)
                 except Exception as exc:
-                    PLAYER["error"] = str(exc)
+                    PLAYER["error"] = public_error(exc)
             elif outcome == "stop" or outcome == "idle":
                 if outcome == "stop" or str(PLAYER.get("rating_key") or "") == key:
                     stop_active_cast()
@@ -1899,6 +2047,53 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError, OSError):
             return
+
+    def send_stream(self, rating_key):
+        rating_key = unquote(str(rating_key or ""))
+        if not rating_key or not SESSION.get("token"):
+            return self.send_json({"error": "Not found"}, 404)
+        try:
+            url, content_type, _meta = stream_for(rating_key)
+        except Exception:
+            return self.send_json({"error": "That song cannot be played on this device."}, 404)
+        headers = {}
+        requested = self.headers.get("Range")
+        if requested:
+            headers["Range"] = requested
+        try:
+            upstream = urlopen(Request(url, headers=headers), timeout=30)
+        except HTTPError as exc:
+            if exc.code not in (200, 206):
+                return self.send_json({"error": "The song did not load."}, 502)
+            upstream = exc
+        except URLError:
+            return self.send_json({"error": "The song did not load."}, 502)
+        code = getattr(upstream, "status", None) or getattr(upstream, "code", 200)
+        if code not in (200, 206):
+            code = 200
+        length = upstream.headers.get("Content-Length")
+        self.send_response(code)
+        self.send_header("Content-Type", upstream.headers.get("Content-Type", content_type))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "private, no-store")
+        ranged = upstream.headers.get("Content-Range")
+        if ranged:
+            self.send_header("Content-Range", ranged)
+        if length:
+            self.send_header("Content-Length", length)
+        else:
+            self.close_connection = True
+        self.end_headers()
+        try:
+            while True:
+                chunk = upstream.read(64 * 1024)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return
+        finally:
+            upstream.close()
 
     def send_art(self, album_id):
         token = SESSION.get("token")

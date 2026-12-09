@@ -1,11 +1,13 @@
 // Terrace — the touch face for the 7-inch player.
 // Sample shelves and sample speakers stand in until this is on the house network.
-// Sound goes to a Google Cast device. Bluetooth is an optional second output.
+// Sound goes to a Google Cast speaker, or to this browser's default audio device.
+// Bluetooth uses a headset already connected to this phone or computer.
 
 const outputs = [
+  { id: "local", kind: "local", name: "This device" },
+  { id: "bluetooth", kind: "bluetooth", name: "Bluetooth" },
   { id: "terrace", kind: "cast", name: "Terrace speaker" },
   { id: "kitchen", kind: "cast", name: "Kitchen speaker" },
-  { id: "bluetooth", kind: "bluetooth", name: "Bluetooth" },
 ];
 
 const albums = [
@@ -339,6 +341,225 @@ function selectedOutput() {
     || { id: "", kind: "cast", name: state.service ? "Choose speaker" : "Terrace speaker" };
 }
 
+function localKind(kind) {
+  return kind === "local" || kind === "bluetooth";
+}
+
+function outputReady() {
+  const output = selectedOutput();
+  return Boolean(state.outputId) && (output.kind === "cast" || localKind(output.kind));
+}
+
+function outputNote(output) {
+  if (output.kind === "bluetooth") return "Headset or speaker already connected to this phone or computer.";
+  if (output.kind === "local") return "Default speakers or headphones on this phone or computer.";
+  if (output.kind === "cast") return "Google Cast";
+  return "";
+}
+
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+const roomAudio = new Audio();
+roomAudio.preload = "auto";
+let roomKey = "";
+let roomHandoff = "";
+let roomGeneration = -1;
+let roomProgressAt = 0;
+
+function streamPath(ratingKey) {
+  return `/api/stream/${encodeURIComponent(ratingKey)}`;
+}
+
+function sameStream(ratingKey) {
+  return Boolean(roomAudio.src && roomAudio.src.indexOf(streamPath(ratingKey)) !== -1);
+}
+
+function listenerId() {
+  try {
+    let id = sessionStorage.getItem("terrace-listener");
+    if (!id) {
+      id = `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`;
+      sessionStorage.setItem("terrace-listener", id);
+    }
+    return id;
+  } catch (err) {
+    return "this-page";
+  }
+}
+
+function stopRoomAudio() {
+  roomAudio.pause();
+  roomKey = "";
+  roomHandoff = "";
+  roomGeneration = -1;
+  roomAudio.removeAttribute("src");
+  roomAudio.load();
+}
+
+function unlockRoomAudio() {
+  if (!localKind(selectedOutput().kind)) return;
+  if (!roomAudio.src) roomAudio.src = SILENT_WAV;
+  const pending = roomAudio.play();
+  if (pending && pending.catch) pending.catch(() => {});
+}
+
+async function routeRoomOutput(output) {
+  if (!output || typeof roomAudio.setSinkId !== "function") return;
+  const testing = new URLSearchParams(location.search).get("test") === "1";
+  if (!testing && output.kind === "bluetooth" && navigator.mediaDevices && navigator.mediaDevices.selectAudioOutput) {
+    try {
+      const device = await navigator.mediaDevices.selectAudioOutput();
+      await roomAudio.setSinkId(device.deviceId);
+      return;
+    } catch (err) {
+      /* The system default is used when the picker is cancelled. */
+    }
+  }
+  try {
+    await roomAudio.setSinkId("");
+  } catch (err) {
+    /* Older browsers play on the default device without a sink id. */
+  }
+}
+
+function roomOwns(player) {
+  return Boolean(player && player.local && player.output === state.outputId && (!player.listener || player.listener === listenerId()));
+}
+
+function neighborTrackKey(dir) {
+  const cur = current();
+  if (!cur) return "";
+  let tracks = [];
+  let index = 0;
+  if (state.queue && state.player.albumId === "shuffle") {
+    tracks = state.queue;
+    index = state.queueIndex;
+  } else if (cur.album && cur.album.tracks) {
+    tracks = cur.album.tracks;
+    index = cur.index;
+  } else {
+    return "";
+  }
+  const step = dir < 0 ? -1 : 1;
+  for (let i = index + step; i >= 0 && i < tracks.length; i += step) {
+    const row = tracks[i];
+    if (!row || !row[2] || songBlocked(row[2])) continue;
+    return String(row[2]);
+  }
+  return "";
+}
+
+function primeRoomTrack(ratingKey) {
+  // play() has to run in the tap, before any fetch. iOS drops it after an await.
+  if (!localKind(selectedOutput().kind) || !ratingKey) return;
+  const key = String(ratingKey);
+  const continuing = Boolean(roomKey && roomKey !== key);
+  if (sameStream(key) && !roomAudio.paused) {
+    roomHandoff = continuing ? key : "";
+    return;
+  }
+  if (continuing) roomHandoff = key;
+  else {
+    roomKey = key;
+    roomHandoff = "";
+  }
+  roomAudio.src = streamPath(key);
+  roomAudio.volume = Math.max(0, Math.min(1, state.player.volume || 0.35));
+  const pending = roomAudio.play();
+  if (pending && pending.catch) {
+    pending.catch(() => {
+      state.playError = "Tap play so this device can make sound.";
+    });
+  }
+}
+
+function startRoomTrack(player) {
+  if (!player || !player.stream) return;
+  const key = String(player.ratingKey || "");
+  const same = Boolean(player.stream && roomAudio.src && roomAudio.src.indexOf(player.stream) !== -1);
+  roomKey = key;
+  roomHandoff = "";
+  roomGeneration = player.generation || 0;
+  roomAudio.volume = Math.max(0, Math.min(1, state.player.volume || 0.35));
+  if (same) {
+    if (roomAudio.paused && player.playing !== false) {
+      const pending = roomAudio.play();
+      if (pending && pending.catch) pending.catch(() => {});
+    }
+    return;
+  }
+  roomAudio.src = player.stream;
+  const pending = roomAudio.play();
+  if (pending && pending.catch) {
+    pending.catch(() => {
+      state.playError = "Tap play so this device can make sound.";
+    });
+  }
+}
+
+function syncRoomAudio(player) {
+  if (!roomOwns(player)) {
+    if (roomHandoff && player && String(player.ratingKey || "") === roomKey && player.output === state.outputId) return;
+    if (roomKey) stopRoomAudio();
+    return;
+  }
+  const key = String(player.ratingKey || "");
+  if (roomHandoff && key !== roomHandoff && key === roomKey) return;
+  if (key !== roomKey || roomHandoff) {
+    startRoomTrack(player);
+    return;
+  }
+  if ((player.generation || 0) !== roomGeneration) {
+    roomGeneration = player.generation || 0;
+    try {
+      roomAudio.currentTime = player.position || 0;
+    } catch (err) {
+      /* The browser rejects a seek before the file has loaded. */
+    }
+  }
+  roomAudio.volume = Math.max(0, Math.min(1, state.player.volume || 0.35));
+  if (player.playing && roomAudio.paused) {
+    const pending = roomAudio.play();
+    if (pending && pending.catch) pending.catch(() => {});
+  } else if (!player.playing && !roomAudio.paused) {
+    roomAudio.pause();
+  }
+}
+
+roomAudio.addEventListener("ended", () => {
+  if (!roomKey) return;
+  const key = roomKey;
+  const upcoming = neighborTrackKey(1);
+  if (upcoming) primeRoomTrack(upcoming);
+  roomProgressAt = Date.now();
+  fetch("/api/transport", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "ended", ratingKey: key }),
+  }).then((res) => res.json()).then((data) => {
+    applyStatus(data);
+    render();
+  }).catch(() => {});
+});
+
+roomAudio.addEventListener("error", () => {
+  if (!roomKey) return;
+  state.playError = "This device cannot play that song. Try a Cast speaker, or use an MP3.";
+  render();
+});
+
+roomAudio.addEventListener("timeupdate", () => {
+  if (!roomKey || state.scrubbing || roomHandoff) return;
+  state.player.position = roomAudio.currentTime || 0;
+  const now = Date.now();
+  if (now - roomProgressAt < 4000) return;
+  roomProgressAt = now;
+  fetch("/api/transport", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "progress", position: state.player.position, ratingKey: roomKey }),
+  }).catch(() => {});
+});
+
 function escapeText(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -472,6 +693,7 @@ function rememberOutput(id) {
 }
 
 async function stopCasting() {
+  stopRoomAudio();
   state.player.playing = false;
   state.remotePlayback = false;
   state.serverQueue = false;
@@ -494,7 +716,10 @@ async function selectOutput(id) {
   state.sheet = false;
   state.playError = null;
   const output = selectedOutput();
-  if (carry && output.kind === "cast") {
+  if (!localKind(output.kind)) stopRoomAudio();
+  render();
+  await routeRoomOutput(output);
+  if (carry) {
     state.playError = `Moving to ${output.name}…`;
     render();
     await playAlbum(cur.album.id, cur.index);
@@ -554,10 +779,9 @@ async function appendShuffle() {
 
 async function startShuffle() {
   state.playError = null;
-  const castReady = state.outputId && outputList().some((output) => output.id === state.outputId && output.kind === "cast");
-  if (state.linked && !castReady) {
+  if (state.linked && !outputReady()) {
     state.player.playing = false;
-    state.playError = "Choose a Cast speaker first. Tap the name at the top right.";
+    state.playError = "Choose where to play. Tap the name at the top right.";
     state.sheet = true;
     go("now");
     return;
@@ -672,6 +896,7 @@ function followServerTrack(data) {
 }
 
 async function playAlbum(albumId, index) {
+  unlockRoomAudio();
   if (albumId !== "shuffle") state.queue = null;
   const album = albumById(albumId);
   if (album && album.lazy) await ensureTracks(album);
@@ -699,13 +924,14 @@ async function playAlbum(albumId, index) {
     go("now");
     return;
   }
-  if (!state.outputId || !outputList().some((output) => output.id === state.outputId && output.kind === "cast")) {
+  if (!outputReady()) {
     state.player.playing = false;
-    state.playError = "Choose a Cast speaker first. Tap the name at the top right.";
+    state.playError = "Choose where to play. Tap the name at the top right.";
     state.sheet = true;
     go("now");
     return;
   }
+  if (localKind(selectedOutput().kind) && track[2]) primeRoomTrack(String(track[2]));
   state.player.playing = false;
   state.playError = `Starting on ${selectedOutput().name}…`;
   go("now");
@@ -721,6 +947,7 @@ async function playAlbum(albumId, index) {
       volume: state.player.volume,
       index: start,
       tracks: items,
+      listener: listenerId(),
     }),
   });
   const data = await res.json();
@@ -734,12 +961,18 @@ async function playAlbum(albumId, index) {
     state.serverQueue = true;
     state.playError = null;
     followServerTrack(data);
+    if (data.player && data.player.local) startRoomTrack(data.player);
+    else stopRoomAudio();
   }
   render();
 }
 
 async function toggle() {
   if (!state.player.albumId) return;
+  if (localKind(selectedOutput().kind) && roomKey) {
+    if (state.player.playing) roomAudio.pause();
+    else unlockRoomAudio();
+  }
   if (state.remotePlayback) {
     await fetch("/api/transport", {
       method: "POST",
@@ -754,6 +987,11 @@ async function toggle() {
 async function step(dir) {
   const cur = current();
   if (!cur) return;
+  if (localKind(selectedOutput().kind)) {
+    const key = neighborTrackKey(dir);
+    if (key) primeRoomTrack(key);
+    else unlockRoomAudio();
+  }
   if (state.serverQueue && state.remotePlayback) {
     const res = await fetch("/api/transport", {
       method: "POST",
@@ -843,7 +1081,7 @@ function headerHTML() {
     title = "Now";
   }
   const output = selectedOutput();
-  const kind = output.kind === "cast" ? "Google Cast" : "Bluetooth, optional";
+  const kind = outputNote(output) || "Sound";
   $("top").classList.toggle("quiet", quiet);
   return `
     <button class="icon-btn" id="back" type="button" ${showBack ? "" : "hidden"} aria-label="Back">${icon("back")}</button>
@@ -858,28 +1096,25 @@ function headerHTML() {
 
 function sheetHTML() {
   const row = (output) => {
-    const note = output.kind === "cast"
-      ? "Google Cast"
-      : "Optional. Sound plays from this screen instead.";
     const on = output.id === state.outputId;
     return `<button class="out" type="button" data-output="${output.id}" ${on ? 'aria-current="true"' : ""}>
-      <span><strong>${escapeText(output.name)}</strong><em>${note}</em></span>
+      <span><strong>${escapeText(output.name)}</strong><em>${escapeText(outputNote(output))}</em></span>
     </button>`;
   };
   const source = outputList();
+  const here = source.filter((output) => localKind(output.kind)).map(row).join("");
   const cast = source.filter((output) => output.kind === "cast").map(row).join("");
-  const bluetooth = source.filter((output) => output.kind === "bluetooth").map(row).join("");
   const note = state.service
-    ? (state.castError || "Speakers found on this network.")
+    ? (state.castError || "Cast keeps playing if this screen sleeps. This device and Bluetooth play here.")
     : "These names are samples. Settings explains how to use your own speakers.";
   return `
     <button class="scrim" id="sheet-close" type="button" aria-label="Close"></button>
     <div class="sheet-card" role="dialog" aria-label="Sound">
       <h2>Sound</h2>
+      <p class="section-label">This device</p>
+      <div class="list">${here}</div>
       <p class="section-label">Google Cast</p>
       <div class="list">${cast || `<p class="sheet-note">No Cast speaker yet.</p>`}</div>
-      <p class="section-label">Optional</p>
-      <div class="list">${bluetooth}</div>
       <p class="sheet-note">${escapeText(note)}</p>
     </div>`;
 }
@@ -921,7 +1156,7 @@ function settingsHTML() {
     action = `<button class="play-wide" id="sign-in" type="button">Sign in</button>`;
   }
   const sound = outputList().map((output) => {
-    const note = output.kind === "cast" ? "Google Cast" : "Optional. On the Pi, after you pair a speaker.";
+    const note = outputNote(output);
     const on = output.id === state.outputId;
     return `<button class="out" type="button" data-output="${output.id}" ${on ? 'aria-current="true"' : ""}>
       <span><strong>${escapeText(output.name)}</strong><em>${note}</em></span>
@@ -933,8 +1168,8 @@ function settingsHTML() {
     <p class="section-label">Sound</p>
     <div class="list">${sound}</div>
     <button class="text-btn" id="rescan" type="button" ${state.service ? "" : "hidden"}>Look for Cast speakers</button>
-    <p class="sheet-note">${escapeText(state.castError || (state.service ? "Cast is the speaker the music plays on. Bluetooth is optional." : "Sample speaker names are showing."))}</p>
-    ${state.linked ? `<p class="section-label">Playback</p><div class="set"><strong>${state.playback.mode === "all" ? "Play all songs" : "Skip unwanted"}</strong><em>${state.playback.count || 0} songs set aside. The last 5 seconds blend into the next song.</em></div>` : ""}
+    <p class="sheet-note">${escapeText(state.castError || (state.service ? "This device uses the default speakers, headphones, or Bluetooth on this phone or computer. A Cast speaker keeps playing if the screen sleeps." : "Sample speaker names are showing."))}</p>
+    ${state.linked ? `<p class="section-label">Playback</p><div class="set"><strong>${state.playback.mode === "all" ? "Play all songs" : "Skip unwanted"}</strong><em>${state.playback.count || 0} songs set aside. Cast blends the last 5 seconds. This device starts the next song when one ends.</em></div>` : ""}
     ${lockSettingsHTML()}`;
 }
 
@@ -1326,7 +1561,7 @@ function playbackControlsHTML() {
       <button type="button" id="mode-skip" ${mode === "blacklist" ? 'aria-current="true"' : ""}>Skip unwanted</button>
       <button type="button" id="mode-all" ${mode === "all" ? 'aria-current="true"' : ""}>Play all songs</button>
     </div>
-    <p class="sheet-note">The last 5 seconds blend into the next song. ${count ? `${count} songs are set aside.` : "No songs are set aside."}</p>
+    <p class="sheet-note">Cast blends the last 5 seconds. This device starts the next song when one ends. ${count ? `${count} songs are set aside.` : "No songs are set aside."}</p>
     <button class="text-btn" id="block-song" type="button" ${key ? "" : "hidden"}>Don't play this song again</button>
     <button class="text-btn" id="show-unwanted" type="button">Unwanted songs${count ? ` (${count})` : ""}</button>
     <button class="text-btn" id="clear-blocked" type="button" ${count ? "" : "hidden"}>Allow every song again</button>`;
@@ -1526,6 +1761,9 @@ function bind() {
         paintScrub();
         return;
       }
+      if (roomKey) {
+        try { roomAudio.currentTime = position; } catch (err) { /* not loaded yet */ }
+      }
       fetch("/api/transport", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1548,6 +1786,7 @@ function bind() {
   if (vol) {
     vol.oninput = () => {
       state.player.volume = Number(vol.value);
+      if (roomKey) roomAudio.volume = Math.max(0, Math.min(1, state.player.volume));
       const label = $("vol-label");
       if (label) label.textContent = String(Math.round(state.player.volume * 100));
       paintScrub();
@@ -1719,10 +1958,15 @@ function selfTest() {
   check(selectedOutput().kind === "cast", "default output is not Cast");
   $("output").click();
   check(!$("sheet").hidden, "sound sheet did not open");
+  check($("sheet").textContent.includes("This device"), "this device option missing");
   check($("sheet").textContent.includes("Bluetooth"), "bluetooth option missing");
   document.querySelector('[data-output="bluetooth"]').click();
   check(state.outputId === "bluetooth", "bluetooth was not selected");
   check($("sheet").hidden, "sound sheet stayed open");
+  $("output").click();
+  document.querySelector('[data-output="local"]').click();
+  check(state.outputId === "local", "this device was not selected");
+  check($("sheet").hidden, "sound sheet stayed open after this device");
   $("output").click();
   document.querySelector('[data-output="terrace"]').click();
   check(selectedOutput().kind === "cast", "could not return to Cast");
@@ -1904,10 +2148,14 @@ async function applyStatus(data) {
   }
   if (data.queue && data.queue.active) state.serverQueue = true;
   if (data.player && state.remotePlayback && !state.scrubbing) {
+    const here = roomOwns(data.player);
     state.player.playing = data.player.playing;
-    state.player.position = data.player.position || 0;
+    if (!here) state.player.position = data.player.position || 0;
     if (data.player.ratingKey) state.player.ratingKey = data.player.ratingKey;
     if (state.serverQueue) followServerTrack(data);
+    syncRoomAudio(data.player);
+  } else if (data.player) {
+    syncRoomAudio(data.player);
   }
   applyPlayback(data);
 }

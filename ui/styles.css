@@ -133,6 +133,7 @@ button, input { font: inherit; color: inherit; }
   display: block;
 }
 
+.speaker i[data-kind="local"] { background: #7ec8d4; }
 .speaker i[data-kind="bluetooth"] { background: #8fb56a; }
 
 .top-actions {

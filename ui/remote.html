@@ -328,7 +328,7 @@
         <button id="mode-skip" class="wide" type="button">Skip unwanted</button>
         <button id="mode-all" class="wide" type="button">Play all songs</button>
       </div>
-      <p class="hint">The last 5 seconds blend into the next song. Skip unwanted leaves tagged songs out.</p>
+      <p class="hint">A Cast speaker blends the last 5 seconds into the next song. This device starts the next song when one ends. Skip unwanted leaves tagged songs out.</p>
       <div class="tools">
         <button id="block" class="text" type="button">Don't play this song again</button>
         <button id="show-unwanted" class="text" type="button">Unwanted songs</button>
@@ -351,7 +351,7 @@
         <button id="genres" class="wide" type="button">Genre selection</button>
       </div>
       <div id="results">
-        <p class="hint">Search for a song or album. Shuffle plays random songs on the speaker you picked.</p>
+        <p class="hint">Search for a song or album. Pick This device to play here, or a Cast speaker to play in the room.</p>
       </div>
     </section>
   </div>
@@ -359,7 +359,7 @@
   <div class="sheet" id="sheet" hidden>
     <div class="sheet-card">
       <h3>Speaker</h3>
-      <p class="hint">Sound plays on the speaker. This iPad only controls it.</p>
+      <p class="hint">This device and Bluetooth play on this iPad, through its current speakers or a headset you already connected. A Cast speaker keeps playing if the screen sleeps.</p>
       <div id="sheet-list"></div>
       <button id="scan" class="wide" type="button">Look for speakers</button>
       <div class="tools">
@@ -498,12 +498,215 @@
       try { localStorage.setItem("terrace-remote-volume", String(state.volume)); } catch (err) {}
     }
 
-    function speakerName() {
+    var SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+    var room = new Audio();
+    room.preload = "auto";
+    room.setAttribute("playsinline", "playsinline");
+    room.setAttribute("webkit-playsinline", "webkit-playsinline");
+    document.body.appendChild(room);
+    var roomKey = "";
+    var roomHandoff = "";
+    var roomWant = false;
+    var roomGeneration = -1;
+    var roomProgressAt = 0;
+    var TAP_PLAY = "Tap Play to hear it on this iPad.";
+
+    function streamUrl(key) {
+      return "/api/stream/" + encodeURIComponent(key);
+    }
+
+    function sameStream(key) {
+      return room.src && room.src.indexOf(streamUrl(key)) !== -1;
+    }
+
+    function listenerId() {
+      if (window._terraceListener) return window._terraceListener;
+      var id = "";
+      try { id = sessionStorage.getItem("terrace-listener") || ""; } catch (err) { id = ""; }
+      if (!id) {
+        id = String(new Date().getTime()) + String(Math.random()).slice(2);
+        try { sessionStorage.setItem("terrace-listener", id); } catch (err2) {}
+      }
+      window._terraceListener = id;
+      return id;
+    }
+
+    function localKind(kind) {
+      return kind === "local" || kind === "bluetooth";
+    }
+
+    function listedOutputs() {
+      var rows = [
+        { id: "local", kind: "local", name: "This device" },
+        { id: "bluetooth", kind: "bluetooth", name: "Bluetooth" }
+      ];
+      var seen = { local: true, bluetooth: true };
       var i;
       for (i = 0; i < state.outputs.length; i++) {
-        if (state.outputs[i].id === state.outputId && state.outputs[i].kind === "cast") {
-          return state.outputs[i].name;
-        }
+        var output = state.outputs[i];
+        if (!output || !output.id || seen[output.id]) continue;
+        if (localKind(output.kind)) continue;
+        seen[output.id] = true;
+        rows.push(output);
+      }
+      return rows;
+    }
+
+    function selectedKind() {
+      var rows = listedOutputs();
+      var i;
+      for (i = 0; i < rows.length; i++) {
+        if (rows[i].id === state.outputId) return rows[i].kind;
+      }
+      return "";
+    }
+
+    function stopRoom() {
+      room.pause();
+      roomWant = false;
+      roomKey = "";
+      roomHandoff = "";
+      roomGeneration = -1;
+      room.removeAttribute("src");
+      try { room.load(); } catch (err) {}
+    }
+
+    function notePlay(pending) {
+      roomWant = true;
+      if (pending && pending.then) {
+        pending.then(function () {
+          roomWant = true;
+          if (state.notice === TAP_PLAY) state.notice = "";
+          renderNow();
+        }, function () {
+          roomWant = false;
+          state.notice = TAP_PLAY;
+          renderNow();
+        });
+      }
+    }
+
+    function unlockRoom() {
+      if (!localKind(selectedKind())) return;
+      if (!room.src) room.src = SILENT_WAV;
+      notePlay(room.play());
+    }
+
+    function routeRoom(kind) {
+      if (!room.setSinkId) return;
+      if (kind === "bluetooth" && navigator.mediaDevices && navigator.mediaDevices.selectAudioOutput) {
+        navigator.mediaDevices.selectAudioOutput().then(function (device) {
+          return room.setSinkId(device.deviceId);
+        }).catch(function () {
+          room.setSinkId("").catch(function () {});
+        });
+        return;
+      }
+      room.setSinkId("").catch(function () {});
+    }
+
+    function roomOwns(player) {
+      return player && player.local && player.output === state.outputId && (!player.listener || player.listener === listenerId());
+    }
+
+    function neighborKey(dir) {
+      var step = dir < 0 ? -1 : 1;
+      var i;
+      if (!state.queue || !state.queue.length) return "";
+      for (i = state.index + step; i >= 0 && i < state.queue.length; i += step) {
+        var track = state.queue[i];
+        if (!track || !track.ratingKey || state.blocked[track.ratingKey]) continue;
+        return track.ratingKey;
+      }
+      return "";
+    }
+
+    function primeRoom(key) {
+      if (!localKind(selectedKind()) || !key) return;
+      key = String(key);
+      var continuing = roomKey && roomKey !== key;
+      if (sameStream(key) && !room.paused) {
+        roomHandoff = continuing ? key : "";
+        return;
+      }
+      if (continuing) roomHandoff = key;
+      else {
+        roomKey = key;
+        roomHandoff = "";
+      }
+      room.src = streamUrl(key);
+      room.volume = Math.max(0, Math.min(1, state.volume || 0.35));
+      notePlay(room.play());
+    }
+
+    function startRoom(player) {
+      if (!player || !player.stream) return;
+      var key = String(player.ratingKey || "");
+      var same = player.stream && room.src && room.src.indexOf(player.stream) !== -1;
+      roomKey = key;
+      roomHandoff = "";
+      roomGeneration = player.generation || 0;
+      room.volume = Math.max(0, Math.min(1, state.volume || 0.35));
+      if (same) {
+        if (room.paused && player.playing !== false) notePlay(room.play());
+        return;
+      }
+      room.src = player.stream;
+      notePlay(room.play());
+    }
+
+    function syncRoom(player) {
+      if (!roomOwns(player)) {
+        if (roomHandoff && player && String(player.ratingKey || "") === roomKey && player.output === state.outputId) return;
+        if (roomKey) stopRoom();
+        return;
+      }
+      var key = String(player.ratingKey || "");
+      if (roomHandoff && key !== roomHandoff && key === roomKey) return;
+      if (key !== roomKey || roomHandoff) {
+        startRoom(player);
+        return;
+      }
+      if ((player.generation || 0) !== roomGeneration) {
+        roomGeneration = player.generation || 0;
+        try { room.currentTime = player.position || 0; } catch (err) {}
+      }
+      room.volume = Math.max(0, Math.min(1, state.volume || 0.35));
+      if (!player.playing && !room.paused) {
+        room.pause();
+        roomWant = false;
+      }
+    }
+
+    room.addEventListener("ended", function () {
+      if (!roomKey) return;
+      var key = roomKey;
+      var upcoming = neighborKey(1);
+      if (upcoming) primeRoom(upcoming);
+      roomProgressAt = new Date().getTime();
+      post("/api/transport", { action: "ended", ratingKey: key }).then(function (data) {
+        applyStatus(data);
+        renderNow();
+      }).catch(function () {});
+    });
+    room.addEventListener("error", function () {
+      if (!roomKey) return;
+      showError("This iPad cannot play that song. Try a Cast speaker.");
+    });
+    room.addEventListener("timeupdate", function () {
+      if (!roomKey || state.scrubbing || roomHandoff) return;
+      state.player.position = room.currentTime || 0;
+      var now = new Date().getTime();
+      if (now - roomProgressAt < 4000) return;
+      roomProgressAt = now;
+      post("/api/transport", { action: "progress", position: state.player.position, ratingKey: roomKey }).catch(function () {});
+    });
+
+    function speakerName() {
+      var rows = listedOutputs();
+      var i;
+      for (i = 0; i < rows.length; i++) {
+        if (rows[i].id === state.outputId) return rows[i].name;
       }
       return "Choose speaker";
     }
@@ -524,9 +727,9 @@
         var found = false;
         var i;
         for (i = 0; i < data.outputs.length; i++) {
-          if (data.outputs[i].id === state.outputId && data.outputs[i].kind === "cast") found = true;
+          if (data.outputs[i].id === state.outputId) found = true;
         }
-        if (state.outputId && !found) state.outputId = "";
+        if (state.outputId && !found && state.outputId !== "local" && state.outputId !== "bluetooth") state.outputId = "";
       }
       if (data.player) {
         var player = data.player;
@@ -538,7 +741,11 @@
         state.player.state = player.state || "";
         state.player.error = player.error || "";
         state.player.ratingKey = player.ratingKey || "";
-        if (!state.scrubbing) state.player.position = player.position || 0;
+        if (!state.scrubbing) {
+          if (roomOwns(player)) state.player.position = room.currentTime || state.player.position;
+          else state.player.position = player.position || 0;
+        }
+        syncRoom(player);
       }
       if (data.playback) {
         state.playback.mode = data.playback.mode === "all" ? "all" : "blacklist";
@@ -563,7 +770,8 @@
       var message = state.notice || state.player.error || "";
       errorEl.textContent = message;
       errorEl.hidden = !message;
-      toggleEl.textContent = state.player.playing ? "Pause" : "Play";
+      var hearing = localKind(selectedKind()) ? (!room.paused && !!roomKey) : !!state.player.playing;
+      toggleEl.textContent = hearing ? "Pause" : "Play";
       if (!state.scrubbing) {
         seekEl.max = String(Math.max(state.player.duration || 0, 0));
         seekEl.value = String(state.player.position || 0);
@@ -720,26 +928,36 @@
       state.busy = true;
       state.index = index;
       state.notice = "Starting on " + speakerName() + "…";
+      if (localKind(selectedKind())) primeRoom(track.ratingKey);
       renderNow();
       return post("/api/queue", {
         outputId: state.outputId,
         volume: state.volume,
         index: sendIndex,
-        tracks: tracks
+        tracks: tracks,
+        listener: listenerId()
       }).then(function (data) {
         state.busy = false;
         applyStatus(data);
         if (!data._ok) {
+          stopRoom();
           state.serverQueue = false;
           state.notice = (data.player && data.player.error) || data.error || "Playback did not start.";
         } else {
-          state.notice = "";
           state.ownsQueue = true;
           state.serverQueue = true;
           state.player.playing = true;
           state.player.title = track.title || state.player.title;
           state.player.artist = track.artist || state.player.artist;
           state.player.albumId = track.albumId || state.player.albumId;
+          if (data.player && data.player.local) {
+            startRoom(data.player);
+            if (room.paused && !roomWant) state.notice = TAP_PLAY;
+            else if (state.notice === TAP_PLAY) state.notice = "";
+          } else {
+            stopRoom();
+            state.notice = "";
+          }
         }
         renderNow();
       }).catch(function () {
@@ -798,6 +1016,11 @@
 
     function step(dir) {
       if (state.busy) return Promise.resolve();
+      if (localKind(selectedKind())) {
+        var upcoming = neighborKey(dir);
+        if (upcoming) primeRoom(upcoming);
+        else unlockRoom();
+      }
       var ready = state.queue.length ? Promise.resolve(true) : recoverQueue();
       return ready.then(function (ok) {
         if (!ok || !state.queue.length) {
@@ -833,6 +1056,39 @@
 
     function onToggle() {
       if (state.busy) return;
+      if (localKind(selectedKind())) {
+        if (roomKey && !room.paused) {
+          room.pause();
+          roomWant = false;
+          state.player.playing = false;
+          renderNow();
+          post("/api/transport", { action: "pause" }).then(function (data) {
+            applyStatus(data);
+            state.player.playing = false;
+            renderNow();
+          }).catch(function () {
+            showError("Could not reach Terrace.");
+          });
+          return;
+        }
+        var key = "";
+        if (state.queue.length && state.queue[state.index]) key = state.queue[state.index].ratingKey || "";
+        if (!key) key = state.player.ratingKey || roomKey || "";
+        if (!key) {
+          showError("Choose a song first.");
+          return;
+        }
+        primeRoom(key);
+        post("/api/transport", { action: "play" }).then(function (data) {
+          applyStatus(data);
+          if (room.paused && !roomWant) state.notice = TAP_PLAY;
+          renderNow();
+          if (!state.player.playing && state.queue.length) return playAt(state.index);
+        }).catch(function () {
+          showError("Could not reach Terrace.");
+        });
+        return;
+      }
       if (state.player.playing) {
         post("/api/transport", { action: "pause" }).then(function (data) {
           applyStatus(data);
@@ -854,6 +1110,7 @@
     }
 
     function onStop() {
+      stopRoom();
       state.ownsQueue = false;
       state.serverQueue = false;
       post("/api/transport", { action: "stop" }).then(function (data) {
@@ -1019,6 +1276,7 @@
         openSheet();
         return;
       }
+      if (localKind(selectedKind())) unlockRoom();
       var albums = state.groupAlbums || [];
       if (!albums.length) {
         showError("No albums in this group.");
@@ -1166,6 +1424,7 @@
         showError("That song is set aside. Play all songs to hear it.");
         return;
       }
+      if (localKind(selectedKind()) && track.ratingKey) primeRoom(track.ratingKey);
       if (!track.albumId) {
         state.queue = [track];
         state.mode = "album";
@@ -1224,6 +1483,7 @@
         openSheet();
         return;
       }
+      if (localKind(selectedKind())) unlockRoom();
       $("shuffle").disabled = true;
       fetch("/api/shuffle?size=40").then(function (res) {
         return res.json().then(function (data) {
@@ -1269,19 +1529,31 @@
     }
 
     function renderSheet() {
-      var html = "";
+      var rows = listedOutputs();
+      var html = "<p class=\"hint\">On this iPad</p>";
       var i;
-      var any = false;
-      for (i = 0; i < state.outputs.length; i++) {
-        var output = state.outputs[i];
-        if (output.kind !== "cast") continue;
-        any = true;
-        var on = output.id === state.outputId ? " on" : "";
-        html += '<button type="button" class="row' + on + '" data-speaker="' + escapeText(output.id) + '">'
-          + escapeText(output.name) + "</button>";
+      var anyCast = false;
+      for (i = 0; i < rows.length; i++) {
+        var output = rows[i];
+        if (!localKind(output.kind)) continue;
+        var hereOn = output.id === state.outputId ? " on" : "";
+        var hereNote = output.kind === "bluetooth"
+          ? "Headset already connected to this iPad"
+          : "Speakers or headphones on this iPad";
+        html += '<button type="button" class="row' + hereOn + '" data-speaker="' + escapeText(output.id) + '">'
+          + escapeText(output.name) + " — " + hereNote + "</button>";
       }
-      if (!any) {
-        html = '<p class="hint">' + escapeText(state.castError || "No speakers yet.") + "</p>";
+      html += "<p class=\"hint\">Google Cast</p>";
+      for (i = 0; i < rows.length; i++) {
+        var castOutput = rows[i];
+        if (castOutput.kind !== "cast") continue;
+        anyCast = true;
+        var on = castOutput.id === state.outputId ? " on" : "";
+        html += '<button type="button" class="row' + on + '" data-speaker="' + escapeText(castOutput.id) + '">'
+          + escapeText(castOutput.name) + "</button>";
+      }
+      if (!anyCast) {
+        html += '<p class="hint">' + escapeText(state.castError || "No Cast speaker yet. The room still plays if you pick one later.") + "</p>";
       }
       sheetList.innerHTML = html;
     }
@@ -1289,11 +1561,19 @@
     function chooseSpeaker(node) {
       while (node && node !== sheetList) {
         if (node.getAttribute && node.getAttribute("data-speaker")) {
+          var previous = state.outputId;
           state.outputId = node.getAttribute("data-speaker");
           saveOutput();
+          var kind = selectedKind();
+          routeRoom(kind);
+          if (!localKind(kind)) stopRoom();
+          closeSheet();
+          if (previous !== state.outputId && state.player.playing && state.queue.length && state.queue[state.index]) {
+            playAt(state.index);
+            return;
+          }
           state.notice = "";
           renderNow();
-          closeSheet();
           return;
         }
         node = node.parentNode;
@@ -1733,6 +2013,7 @@
     volEl.addEventListener("input", function () {
       state.volDragging = true;
       state.volume = Number(volEl.value) / 100;
+      if (roomKey) room.volume = Math.max(0, Math.min(1, state.volume));
       volLabel.textContent = volEl.value;
       clearTimeout(volTimer);
       volTimer = setTimeout(function () {
@@ -1756,6 +2037,9 @@
       state.scrubbing = false;
       var position = Number(seekEl.value);
       state.player.position = position;
+      if (roomKey) {
+        try { room.currentTime = position; } catch (err) {}
+      }
       post("/api/transport", { action: "seek", position: position }).then(function (data) {
         applyStatus(data);
         state.player.position = position;
@@ -1769,6 +2053,24 @@
 
     document.documentElement.setAttribute("data-ready", "1");
     boot();
+    if (location.search.indexOf("test=1") !== -1) {
+      state.outputs = [{ id: "speaker", kind: "cast", name: "Terrace speaker" }];
+      state.outputId = "local";
+      state.player.playing = true;
+      roomKey = "";
+      try { room.pause(); } catch (err) {}
+      renderSheet();
+      renderNow();
+      var sheetText = sheetList.textContent || "";
+      var problems = [];
+      if (sheetText.indexOf("This device") === -1) problems.push("missing this device");
+      if (sheetText.indexOf("Bluetooth") === -1) problems.push("missing bluetooth");
+      if (sheetText.indexOf("Terrace speaker") === -1) problems.push("missing cast");
+      if (selectedKind() !== "local") problems.push("kind");
+      if (speakerBtn.textContent !== "This device") problems.push("name");
+      if (toggleEl.textContent !== "Play") problems.push("showed pause while silent");
+      document.title = problems.length ? "FAIL " + problems.join("; ") : "PASS";
+    }
   </script>
 </body>
 </html>
