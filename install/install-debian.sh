@@ -242,13 +242,9 @@ install_terrace_files() {
   fi
   install -d -m 0755 "$PREFIX" "$PREFIX/data"
   # data/ is the Plex sign-in and the playback PIN. Never replace it.
-  cp -p "$SOURCE/server.py" "$SOURCE/terrace_qr.py" "$SOURCE/serve.sh" "$SOURCE/requirements.txt" "$PREFIX/"
+  cp -p "$SOURCE/server.py" "$SOURCE/terrace_qr.py" "$SOURCE/serve.sh" "$SOURCE/refresh-python.sh" "$SOURCE/requirements.txt" "$PREFIX/"
   rsync -a --delete --exclude '.DS_Store' "$SOURCE/ui/" "$PREFIX/ui/"
-  if [ ! -d "$PREFIX/.venv" ]; then
-    python3 -m venv "$PREFIX/.venv"
-  fi
-  "$PREFIX/.venv/bin/pip" install --upgrade pip
-  "$PREFIX/.venv/bin/pip" install -r "$PREFIX/requirements.txt"
+  sh "$PREFIX/refresh-python.sh" --ensure "$PREFIX"
   chown -R terrace:terrace "$PREFIX"
   chmod 700 "$PREFIX/data"
   if [ -f "$PREFIX/data/session.json" ]; then

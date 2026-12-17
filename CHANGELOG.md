@@ -2,6 +2,11 @@
 
 The public download page records the archive people install. Source changes are listed here. Versions follow MAJOR.MINOR.PATCH.
 
+## 0.3.4 - 2026-12-17
+
+- Ubuntu 26.04 ships Python 3.14. An environment built on the previous Python still starts, and then Cast reports that it is not installed. `sh refresh-python.sh` rebuilds that environment for the current Python and leaves the Plex login in place. `./serve.sh` runs that check before it starts.
+- Cast loads protobuf's pure Python backend, which is the backend that works on Python 3.14.
+
 ## 0.3.3 - 2026-12-09
 
 - The sound list adds This device and Bluetooth, on the main page and on the remote page (`/remote` and `/remote.html`). This device plays through the phone, tablet, or computer's current speakers or headphones. Bluetooth plays through a headset that device is already using. On a browser that can list audio outputs, Bluetooth can ask which one. On the remote, Play starts the sound on that iPad.

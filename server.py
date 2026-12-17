@@ -37,6 +37,9 @@ PLAYBACK_PATH = DATA / "playback.json"
 CROSSFADE_SECONDS = 5.0
 HOST = os.environ.get("TERRACE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TERRACE_PORT", "8787"))
+# Python 3.14, the Ubuntu 26.04 interpreter, rejects protobuf's C backend.
+# Cast uses the pure Python backend instead.
+os.environ.setdefault("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "python")
 
 CAST = {"devices": [], "error": None}
 PLAYER = {
@@ -786,7 +789,13 @@ def scan_cast():
         import pychromecast
     except ImportError:
         CAST["devices"] = []
-        CAST["error"] = "Cast support is not installed."
+        CAST["error"] = (
+            "Cast support is not installed. From the Terrace directory run: sh refresh-python.sh"
+        )
+        return
+    except Exception as exc:
+        CAST["devices"] = []
+        CAST["error"] = f"Cast support did not load: {exc}"
         return
     addresses, networks = lan_ipv4()
     try:

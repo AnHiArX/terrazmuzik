@@ -200,13 +200,9 @@ install_terrace_files() {
     return 0
   fi
   install -d -m 0755 "$PREFIX" "$PREFIX/data"
-  cp -p "$SOURCE/server.py" "$SOURCE/terrace_qr.py" "$SOURCE/serve.sh" "$SOURCE/requirements.txt" "$PREFIX/"
+  cp -p "$SOURCE/server.py" "$SOURCE/terrace_qr.py" "$SOURCE/serve.sh" "$SOURCE/refresh-python.sh" "$SOURCE/requirements.txt" "$PREFIX/"
   rsync -a --delete --exclude '.DS_Store' "$SOURCE/ui/" "$PREFIX/ui/"
-  if [ ! -d "$PREFIX/.venv" ]; then
-    "$PYTHON" -m venv "$PREFIX/.venv"
-  fi
-  "$PREFIX/.venv/bin/pip" install --upgrade pip
-  "$PREFIX/.venv/bin/pip" install -r "$PREFIX/requirements.txt"
+  TERRACE_PYTHON="$PYTHON" sh "$PREFIX/refresh-python.sh" --ensure "$PREFIX"
   chown -R terrace:terrace "$PREFIX"
   chmod 700 "$PREFIX/data"
   if [ -f "$PREFIX/data/session.json" ]; then

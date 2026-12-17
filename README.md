@@ -71,7 +71,7 @@ python3 -m venv .venv
 ./serve.sh
 ```
 
-Open `http://127.0.0.1:8787`. Sign in from Settings with a Plex code, then pick where the sound goes. Nothing plays until you pick one. This device uses the speakers or headphones already selected on that phone or computer. Bluetooth uses a headset that device is already using. A Cast speaker keeps the queue going if the screen sleeps, and it blends the last 5 seconds into the next song. `./serve.sh` listens on this computer only until you set `TERRACE_HOST=0.0.0.0`.
+Open `http://127.0.0.1:8787`. Sign in from Settings with a Plex code, then pick where the sound goes. Nothing plays until you pick one. This device uses the speakers or headphones already selected on that phone or computer. Bluetooth uses a headset that device is already using. A Cast speaker keeps the queue going if the screen sleeps, and it blends the last 5 seconds into the next song. `./serve.sh` listens on this computer only until you set `TERRACE_HOST=0.0.0.0`. After an Ubuntu upgrade that changes Python, run `sh refresh-python.sh` in the Terrace directory and restart the terrace service. That rebuilds Cast for the new Python and leaves the Plex login in place.
 
 ## Repository layout
 
