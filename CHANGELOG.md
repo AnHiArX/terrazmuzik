@@ -2,6 +2,10 @@
 
 The public download page records the archive people install. Source changes are listed here. Versions follow MAJOR.MINOR.PATCH.
 
+## 0.3.5 - 2026-12-19
+
+- UpNext sits beside Next on the main page and on the remote. Tap it to see the songs still waiting after the one that is playing.
+
 ## 0.3.4 - 2026-12-17
 
 - Ubuntu 26.04 ships Python 3.14. An environment built on the previous Python still starts, and then Cast reports that it is not installed. `sh refresh-python.sh` rebuilds that environment for the current Python and leaves the Plex login in place. `./serve.sh` runs that check before it starts.

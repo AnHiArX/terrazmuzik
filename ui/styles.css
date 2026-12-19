@@ -679,6 +679,20 @@ a.play-wide {
   min-width: 0;
 }
 
+.transport-next { justify-content: flex-start; }
+
+.upnext {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  min-height: 48px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
 .shuffle-toggle {
   border: 0;
   background: none;

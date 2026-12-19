@@ -158,6 +158,11 @@
       background: #2a2924;
       font-size: 16px;
     }
+    #upnext {
+      width: auto;
+      min-width: 72px;
+      padding: 0 12px;
+    }
     #toggle {
       width: 96px;
       height: 56px;
@@ -320,6 +325,7 @@
         <button id="prev" type="button">Prev</button>
         <button id="toggle" type="button">Play</button>
         <button id="next" type="button">Next</button>
+        <button id="upnext" type="button">UpNext</button>
       </div>
       <label class="vol">Volume <span id="vol-label">35</span>
         <input id="vol" type="range" min="0" max="100" value="35" aria-label="Volume">
@@ -364,6 +370,16 @@
       <button id="scan" class="wide" type="button">Look for speakers</button>
       <div class="tools">
         <button id="sheet-close" class="text" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" id="upnext-sheet" hidden>
+    <div class="sheet-card">
+      <h3>Up next</h3>
+      <div id="upnext-rows"></div>
+      <div class="tools">
+        <button id="upnext-close" class="text" type="button">Close</button>
       </div>
     </div>
   </div>
@@ -426,6 +442,7 @@
       pinError: "",
       queue: [],
       index: 0,
+      upcoming: [],
       mode: "",
       ownsQueue: false,
       serverQueue: false,
@@ -760,6 +777,7 @@
         state.serverQueue = true;
         state.index = data.queue.index || 0;
       }
+      if (data.queue) state.upcoming = data.queue.upcoming || [];
     }
 
     function renderNow() {
@@ -795,6 +813,7 @@
       }
       if (blockButton) blockButton.disabled = !state.player.ratingKey;
       var unwantedButton = $("show-unwanted");
+      if (!$("upnext-sheet").hidden) renderUpNext();
       if (unwantedButton) {
         unwantedButton.textContent = setAside ? "Unwanted songs (" + setAside + ")" : "Unwanted songs";
       }
@@ -1795,6 +1814,48 @@
       });
     }
 
+    function upcomingSongs() {
+      var songs = [];
+      var source = state.upcoming || [];
+      var i;
+      var track;
+      if (source.length) {
+        for (i = 0; i < source.length; i++) songs.push(source[i]);
+        return songs;
+      }
+      if (state.serverQueue || !state.queue) return songs;
+      for (i = state.index + 1; i < state.queue.length; i++) {
+        track = state.queue[i];
+        if (!track) continue;
+        songs.push({ title: track.title || "", artist: track.artist || "" });
+      }
+      return songs;
+    }
+
+    function renderUpNext() {
+      var songs = upcomingSongs();
+      var html = "";
+      var i;
+      var song;
+      if (!songs.length) html = '<p class="hint">Nothing is coming up.</p>';
+      for (i = 0; i < songs.length; i++) {
+        song = songs[i] || {};
+        html += '<p class="row"><strong>' + (i + 1) + ". " + escapeText(song.title || "Untitled") + "</strong>";
+        if (song.artist) html += "<span>" + escapeText(song.artist) + "</span>";
+        html += "</p>";
+      }
+      $("upnext-rows").innerHTML = html;
+    }
+
+    function openUpNext() {
+      renderUpNext();
+      $("upnext-sheet").hidden = false;
+    }
+
+    function closeUpNext() {
+      $("upnext-sheet").hidden = true;
+    }
+
     function renderList() {
       var rows = state.listSongs || [];
       var html = "";
@@ -1916,6 +1977,11 @@
       step(-1);
     });
     $("next").addEventListener("click", function () { step(1); });
+    $("upnext").addEventListener("click", openUpNext);
+    $("upnext-close").addEventListener("click", closeUpNext);
+    $("upnext-sheet").addEventListener("click", function (event) {
+      if (event.target === $("upnext-sheet")) closeUpNext();
+    });
     $("toggle").addEventListener("click", onToggle);
     $("stop").addEventListener("click", onStop);
     $("qr-show").addEventListener("click", function () { openPin("qr"); });
@@ -2069,6 +2135,15 @@
       if (selectedKind() !== "local") problems.push("kind");
       if (speakerBtn.textContent !== "This device") problems.push("name");
       if (toggleEl.textContent !== "Play") problems.push("showed pause while silent");
+      if (!$("upnext") || $("upnext").textContent !== "UpNext") problems.push("up next label");
+      state.upcoming = [{ title: "Later Song", artist: "Later Artist" }];
+      $("upnext").click();
+      var upText = ($("upnext-rows") && $("upnext-rows").textContent) || "";
+      if ($("upnext-sheet").hidden) problems.push("up next closed");
+      if (upText.indexOf("Later Song") === -1) problems.push("up next song");
+      if (upText.indexOf("Later Artist") === -1) problems.push("up next artist");
+      $("upnext-close").click();
+      if (!$("upnext-sheet").hidden) problems.push("up next stayed open");
       document.title = problems.length ? "FAIL " + problems.join("; ") : "PASS";
     }
   </script>

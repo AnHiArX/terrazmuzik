@@ -899,10 +899,20 @@ QUEUE_LOCK = threading.Lock()
 
 def queue_status():
     with QUEUE_LOCK:
+        items = QUEUE["items"]
+        index = QUEUE["index"] if items else 0
+        upcoming = []
+        if QUEUE["active"]:
+            for item in items[index + 1:]:
+                upcoming.append({
+                    "title": str(item.get("title") or ""),
+                    "artist": str(item.get("artist") or ""),
+                })
         return {
             "active": bool(QUEUE["active"]),
-            "index": QUEUE["index"],
-            "length": len(QUEUE["items"]),
+            "index": index,
+            "length": len(items),
+            "upcoming": upcoming,
         }
 
 

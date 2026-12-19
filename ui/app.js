@@ -119,6 +119,8 @@ const state = {
   searchHits: null,
   queue: null,
   queueIndex: 0,
+  upcoming: [],
+  upNext: false,
   advancing: false,
   locked: false,
   pinGate: null,
@@ -1046,6 +1048,11 @@ function render() {
       playPin.hidden = !state.playPin;
       playPin.innerHTML = state.playPin ? playPinHTML() : "";
     }
+    const upNextSheet = $("upnext-sheet");
+    if (upNextSheet) {
+      upNextSheet.hidden = !state.upNext;
+      upNextSheet.innerHTML = state.upNext ? upNextHTML() : "";
+    }
     const unwanted = $("unwanted");
     if (unwanted) {
       unwanted.hidden = !state.unwanted;
@@ -1625,6 +1632,37 @@ function qrSlotHTML() {
   return `<button class="qr-btn" id="show-qr" type="button">QR</button>`;
 }
 
+function upcomingSongs() {
+  if (state.serverQueue) return state.upcoming || [];
+  if (state.queue && state.player.albumId === "shuffle") {
+    return state.queue.slice((state.queueIndex || 0) + 1).map((row) => ({
+      title: row[0] || "Untitled",
+      artist: row[4] || "",
+    }));
+  }
+  const cur = current();
+  if (!cur || !cur.album || !cur.album.tracks) return [];
+  return cur.album.tracks.slice(cur.index + 1).map((row) => ({
+    title: row[0] || "Untitled",
+    artist: row[4] || cur.album.artist || "",
+  }));
+}
+
+function upNextHTML() {
+  const songs = upcomingSongs();
+  const rows = songs.map((song, index) => `
+    <p class="out">
+      <strong>${escapeText(`${index + 1}. ${song.title || "Untitled"}`)}</strong>
+      ${song.artist ? `<em>${escapeText(song.artist)}</em>` : ""}
+    </p>`).join("");
+  return `
+    <button class="scrim" id="upnext-close" type="button" aria-label="Close"></button>
+    <div class="sheet-card" role="dialog" aria-label="Up next">
+      <h2>Up next</h2>
+      <div class="list">${rows || `<p class="sheet-note">Nothing is coming up.</p>`}</div>
+    </div>`;
+}
+
 function nowHTML() {
   const cur = current();
   if (!cur) {
@@ -1657,7 +1695,10 @@ function nowHTML() {
           <button class="icon-btn" type="button" id="prev" aria-label="Previous">${icon("prev", true)}</button>
         </span>
         <button class="play" type="button" id="toggle" aria-label="${state.player.playing ? "Pause" : "Play"}">${icon(state.player.playing ? "pause" : "play", true)}</button>
-        <button class="icon-btn" type="button" id="next" aria-label="Next">${icon("next", true)}</button>
+        <span class="transport-side transport-next">
+          <button class="icon-btn" type="button" id="next" aria-label="Next">${icon("next", true)}</button>
+          <button class="upnext" type="button" id="upnext">UpNext</button>
+        </span>
       </div>
       <label class="vol">${icon("vol")}<input id="vol" type="range" min="0" max="1" step="0.01" value="${state.player.volume}" aria-label="Volume"><span id="vol-label">${Math.round(state.player.volume * 100)}</span></label>
       ${state.linked ? playbackControlsHTML() : ""}
@@ -1747,6 +1788,17 @@ function bind() {
   if (prev) prev.onclick = () => step(-1);
   const next = $("next");
   if (next) next.onclick = () => step(1);
+  const upNextBtn = $("upnext");
+  if (upNextBtn) upNextBtn.onclick = () => {
+    state.sheet = false;
+    state.upNext = true;
+    render();
+  };
+  const upNextClose = $("upnext-close");
+  if (upNextClose) upNextClose.onclick = () => {
+    state.upNext = false;
+    render();
+  };
   const shuffle = $("shuffle");
   if (shuffle) shuffle.onclick = () => startShuffle();
   const shuffleNow = $("shuffle-now");
@@ -1801,7 +1853,7 @@ function bind() {
     };
   }
   const outputBtn = $("output");
-  if (outputBtn) outputBtn.onclick = () => { state.sheet = true; render(); };
+  if (outputBtn) outputBtn.onclick = () => { state.sheet = true; state.upNext = false; render(); };
   const closeSheet = $("sheet-close");
   if (closeSheet) closeSheet.onclick = () => { state.sheet = false; render(); };
   document.querySelectorAll("[data-output]").forEach((el) => {
@@ -2004,6 +2056,17 @@ function selfTest() {
   $("play-album").click();
   check(state.route === "now", "play did not open now");
   check($("main").textContent.includes("Gate"), "first track");
+  check($("upnext") && $("upnext").textContent === "UpNext", "up next button");
+  state.serverQueue = true;
+  state.upcoming = [{ title: "Later Song", artist: "Later Artist" }];
+  $("upnext").click();
+  check(state.upNext && $("upnext-sheet") && !$("upnext-sheet").hidden, "up next did not open");
+  check($("upnext-sheet").textContent.includes("Later Song"), "up next missing song");
+  check($("upnext-sheet").textContent.includes("Later Artist"), "up next missing artist");
+  $("upnext-close").click();
+  check(!state.upNext && $("upnext-sheet").hidden, "up next did not close");
+  state.serverQueue = false;
+  state.upcoming = [];
   check(state.player.playing, "not playing");
   state.player.position = 181.8;
   tick();
@@ -2147,6 +2210,7 @@ async function applyStatus(data) {
     if (!data.outputs.some((output) => output.id === state.outputId)) state.outputId = "";
   }
   if (data.queue && data.queue.active) state.serverQueue = true;
+  if (data.queue) state.upcoming = data.queue.active ? (data.queue.upcoming || []) : [];
   if (data.player && state.remotePlayback && !state.scrubbing) {
     const here = roomOwns(data.player);
     state.player.playing = data.player.playing;
